@@ -8,10 +8,10 @@ PRES_DIR = ARGV[0]
 IN_DIR = ARGV[1] if ARGV.length > 1
 
 error "Please provide a presentation directory!" unless PRES_DIR.is_a? String
-error "Presentation directory #{PRES_DIR} does not exist!" unless Dir.exists? PRES_DIR
+error "Presentation directory #{PRES_DIR} does not exist!" unless Dir.exist? PRES_DIR
 
 error "Please provide an input directory!" unless IN_DIR.is_a? String
-error "Input directory #{IN_DIR} does not exist!" unless Dir.exists? IN_DIR
+error "Input directory #{IN_DIR} does not exist!" unless Dir.exist? IN_DIR
 
 presentations = {}
 Dir.chdir PRES_DIR do

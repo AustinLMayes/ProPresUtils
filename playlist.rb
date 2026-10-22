@@ -9,7 +9,7 @@ require 'presentation_pb'
 PRO_PRES_DIR = ARGV[0]
 
 error "Please provide ProPresenter directory!" unless PRO_PRES_DIR.is_a? String
-error "ProPresenter directory #{PRO_PRES_DIR} does not exist!" unless Dir.exists? PRO_PRES_DIR
+error "ProPresenter directory #{PRO_PRES_DIR} does not exist!" unless Dir.exist? PRO_PRES_DIR
 
 PLAYLIST_DIR = File.join(PRO_PRES_DIR, "Playlists")
 LIBRARIES_DIR = File.join(PRO_PRES_DIR, "Libraries")

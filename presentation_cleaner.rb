@@ -9,7 +9,7 @@ PRES_DIR = ARGV[0]
 CLEAR_VISUALS = true
 
 error "Please provide a presentation directory!" unless PRES_DIR.is_a? String
-error "Presentation directory #{PRES_DIR} does not exist!" unless Dir.exists? PRES_DIR
+error "Presentation directory #{PRES_DIR} does not exist!" unless Dir.exist? PRES_DIR
 
 def fix_name(file, presentation)
   file_name = File.basename(file, ".pro")

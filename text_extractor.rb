@@ -9,10 +9,10 @@ PRES_DIR = ARGV[0]
 OUT_DIR = ARGV[1] if ARGV.length > 1
 
 error "Please provide a presentation directory!" unless PRES_DIR.is_a? String
-error "Presentation directory #{PRES_DIR} does not exist!" unless Dir.exists? PRES_DIR
+error "Presentation directory #{PRES_DIR} does not exist!" unless Dir.exist? PRES_DIR
 
 error "Please provide an output directory!" unless OUT_DIR.is_a? String
-Dir.mkdir(OUT_DIR) unless Dir.exists? OUT_DIR
+Dir.mkdir(OUT_DIR) unless Dir.exist? OUT_DIR
 
 def extract(presentation)
   cue_list = presentation.cue_groups
