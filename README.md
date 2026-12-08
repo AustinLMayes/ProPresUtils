@@ -3,13 +3,40 @@ Various Ruby scripts to assist with ProPresenter documents.
 
 Depends on [RubyCommon](https://github.com/AustinLMayes/RubyCommon)
 
+## Setup
+ProPresenter 22+ keeps every document as a [Loro](https://loro.dev) snapshot in
+`~/Library/Application Support/RenewedVision/ProPresenter/Workspaces/<uuid>/DocumentStore/workspace-v1.sqlite3`.
+The scripts reach it through `pro_store.py`, which needs a venv on Python ≤ 3.14 (no `loro` wheels for 3.15 yet):
+
+```
+python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+Keep `loro` pinned to the version ProPresenter bundles (`loro-ffi` in `ProCore.framework`).
+Quit ProPresenter before running anything that writes.
+
 ## Scripts
-- `arrangement_extractor.rb` - Extract song arrangements from documents and save them to text files
-- `arrangement_importer.rb` - Import song arrangements from text files back into documents - useful for re-importing documents from text without losing arrangement data
-- `presentation_cleaner.rb` - Standardize PropPresenter presentations by:
-    - Setting the corrent name/author information in CCLI metadata based on document file name
+`LIBRARY` is optional everywhere, e.g. `"Global Songs"`; without it every library is processed.
+
+- `arrangement_extractor.rb OUT_DIR [LIBRARY]` - Extract song arrangements from documents and save them to text files
+- `arrangement_importer.rb IN_DIR [LIBRARY]` - Import song arrangements from text files back into documents - useful for re-importing documents from text without losing arrangement data
+- `presentation_cleaner.rb [LIBRARY]` - Standardize PropPresenter presentations by:
+    - Setting the corrent name/author information in CCLI metadata based on document name
     - Applying cut transitions to non-empty slides
     - Removing all transitions from empty slides
     - Adding "Visual" and "Spacer" slides and placing them appropriately
     - Clearing the selected arrangement
-- `text_extractor.rb` - Extract all text content from a document and save it to a text file that can be directly re-imported and result in the same base document
+- `text_extractor.rb OUT_DIR [LIBRARY]` - Extract all text content from a document and save it to a text file that can be directly re-imported and result in the same base document
+- `playlist.rb` / `playlist_extractor.rb` - Still read the pre-22 `Playlists/Library` file
+
+## Backup/restore
+```
+.venv/bin/python pro_store.py backup "Global Songs/Joy - Chandler Moore" ~/pp-backups   # or a whole library
+.venv/bin/python pro_store.py restore ~/pp-backups/"Global Songs/Joy - Chandler Moore.loro"
+```
+Restore writes the old state as new edits, so ProPresenter and cloud sync treat it like any other change.
+
+## Protos
+`proto-gen.sh` dumps the protos from `ProCore.framework` (needs `protodump` and `protoc`). The Loro documents follow the
+same schema: field names are kept, oneofs become a map holding `__tag` and the chosen field, UUIDs are plain strings,
+repeated messages keyed by UUID become maps, and cue groups live in a tree (`cue_group_placements`).

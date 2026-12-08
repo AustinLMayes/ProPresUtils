@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""Read and write ProPresenter 22 documents in the workspace DocumentStore.
+
+Every document is a Loro snapshot in workspace-v1.sqlite3. `read` prints each
+document's deep value as a JSON line; `write` takes the desired deep value on
+stdin and applies only the difference as new Loro ops, so history moves forward
+and the app merges it like any other edit.
+"""
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+import urllib.parse
+from collections import defaultdict
+
+from loro import ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroTree
+
+WORKSPACES = os.path.expanduser("~/Library/Application Support/RenewedVision/ProPresenter/Workspaces")
+UUID_KEY = re.compile(r"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$", re.I)
+CONTAINERS = {"Map": LoroMap, "MovableList": LoroMovableList, "Tree": LoroTree}
+
+
+def db_path():
+    if os.environ.get("PROPRES_DB"):
+        return os.environ["PROPRES_DB"]
+    reg = sqlite3.connect(f"file:{urllib.parse.quote(WORKSPACES)}/registry-v1.sqlite3?mode=ro", uri=True)
+    (root,) = reg.execute(
+        "select w.root_path from workspaces w join meta m on m.key = 'active_local_uuid' and m.value = w.local_uuid"
+    ).fetchone()
+    return os.path.join(root, "DocumentStore", "workspace-v1.sqlite3")
+
+
+def ensure_app_closed():
+    if os.environ.get("PROPRES_DB"):
+        return
+    if subprocess.run(["pgrep", "-f", "ProPresenter.app/Contents/MacOS/"], capture_output=True).returncode == 0:
+        sys.exit("ProPresenter is running, quit it first")
+
+
+def to_json(v):
+    if isinstance(v, bytes):
+        return {"$bytes": base64.b64encode(v).decode()}
+    if isinstance(v, dict):
+        return {k: to_json(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [to_json(x) for x in v]
+    return v
+
+
+def from_json(v):
+    if isinstance(v, dict):
+        if v.keys() == {"$bytes"}:
+            return base64.b64decode(v["$bytes"])
+        return {k: from_json(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [from_json(x) for x in v]
+    return v
+
+
+def load(snapshot):
+    doc = LoroDoc()
+    doc.import_(snapshot)
+    return doc
+
+
+def rows(db, kind, prefix=None):
+    sql = "select document_id, core_path, snapshot from workspace_streams where kind = ? and scope = 0"
+    args = [kind]
+    if prefix:
+        sql += " and (core_path = ? or core_path like ? escape '\\')"
+        args += [prefix, prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "/%"]
+    return db.execute(sql + " order by core_path", args)
+
+
+def save(db, document_id, doc):
+    snapshot = doc.export(ExportMode.Snapshot())
+    db.execute(
+        "update workspace_streams set snapshot = ?, version_vector = ?, sha256 = ?, byte_count = ?, updated_at_ms = ?"
+        " where document_id = ? and scope = 0",
+        (snapshot, doc.oplog_vv.encode(), hashlib.sha256(snapshot).digest(), len(snapshot),
+         int(time.time() * 1000), document_id),
+    )
+
+
+class Schema:
+    """Container type and value type per path pattern, learned from every document of a kind."""
+
+    def __init__(self, db, kind):
+        self.db, self.kind, self.types = db, kind, None
+
+    def at(self, path):
+        if self.types is None:
+            self.types = defaultdict(set)
+            for (snapshot,) in self.db.execute("select snapshot from workspace_streams where kind = ?", (self.kind,)):
+                for k, v in load(snapshot).get_deep_value_with_id().items():
+                    self._walk(v, k)
+        return self.types.get(path, set())
+
+    def container(self, path):
+        return next((t for t in self.at(path) if t in CONTAINERS), None)
+
+    def _walk(self, v, path):
+        if isinstance(v, dict) and isinstance(v.get("cid"), str) and v["cid"].startswith("cid:") and "value" in v:
+            t = v["cid"].rsplit(":", 1)[1]
+            self.types[path].add(t)
+            if t == "Map":
+                for k, x in v["value"].items():
+                    self._walk(x, f"{path}/{key_pattern(k)}")
+            elif t == "MovableList":
+                for x in v["value"]:
+                    self._walk(x, path + "/[]")
+            elif t == "Tree":
+                stack = list(v["value"])
+                while stack:
+                    node = stack.pop()
+                    self._walk(node["meta"], path + "/<node>/meta")
+                    stack += node["children"]
+        else:
+            self.types[path].add(type(v).__name__)
+            if isinstance(v, dict):
+                for k, x in v.items():
+                    self._walk(x, f"{path}/{key_pattern(k)}")
+
+
+def key_pattern(k):
+    return "{uuid}" if UUID_KEY.match(k) else k
+
+
+class Patcher:
+    def __init__(self, schema):
+        self.schema = schema
+
+    def cast(self, v, path):
+        if isinstance(v, int) and not isinstance(v, bool) and "float" in self.schema.at(path):
+            return float(v)
+        if isinstance(v, dict):
+            return {k: self.cast(x, f"{path}/{key_pattern(k)}") for k, x in v.items()}
+        return v
+
+    def new_container(self, want, path):
+        kind = self.schema.container(path) if want is not None else None
+        if kind is None and isinstance(want, (dict, list)) and not self.schema.at(path):
+            raise ValueError(f"no schema for {path}, can't tell if it's a container")
+        return CONTAINERS[kind]() if kind else None
+
+    def apply(self, c, want, path):
+        if isinstance(c, LoroMap):
+            self.map(c, want, path)
+        elif isinstance(c, LoroMovableList):
+            self.list(c, want, path)
+        else:
+            self.tree(c, want, path)
+
+    def map(self, m, want, path):
+        for k in m.keys():
+            if k not in want:
+                m.delete(k)
+        for k, w in want.items():
+            sub = f"{path}/{key_pattern(k)}"
+            cur = m.get(k) if k in m.keys() else None
+            if cur is not None and hasattr(cur, "container") and w is not None:
+                self.apply(cur.container, w, sub)
+                continue
+            fresh = self.new_container(w, sub)
+            if fresh is not None:
+                self.apply(m.insert_container(k, fresh), w, sub)
+            elif cur is None or hasattr(cur, "container") or cur.value != w:
+                m.insert(k, self.cast(w, sub))
+
+    def item(self, lst, i, w, path):
+        cur = lst.get(i)
+        if hasattr(cur, "container") and w is not None:
+            self.apply(cur.container, w, path)
+            return
+        fresh = self.new_container(w, path)
+        if fresh is not None:
+            self.apply(lst.set_container(i, fresh), w, path)
+        elif hasattr(cur, "container") or cur.value != w:
+            lst.set(i, self.cast(w, path))
+
+    def insert(self, lst, i, w, path):
+        fresh = self.new_container(w, path)
+        if fresh is not None:
+            self.apply(lst.insert_container(i, fresh), w, path)
+        else:
+            lst.insert(i, self.cast(w, path))
+
+    def list(self, lst, want, path):
+        path += "/[]"
+        keys = [self.uuid_of(lst.get(i)) for i in range(len(lst.get_value()))]
+        wanted = [w.get("uuid") if isinstance(w, dict) else None for w in want]
+        if keys and wanted and all(keys) and all(wanted):
+            for i in reversed(range(len(keys))):
+                if keys[i] not in wanted:
+                    lst.delete(i, 1)
+                    del keys[i]
+            for i, (uuid, w) in enumerate(zip(wanted, want)):
+                if uuid not in keys:
+                    self.insert(lst, i, w, path)
+                    keys.insert(i, uuid)
+                    continue
+                j = keys.index(uuid)
+                if j != i:
+                    lst.mov(j, i)
+                    keys.insert(i, keys.pop(j))
+                self.item(lst, i, w, path)
+            return
+        for i, w in enumerate(want[: len(keys)]):
+            self.item(lst, i, w, path)
+        if len(keys) > len(want):
+            lst.delete(len(want), len(keys) - len(want))
+        for i, w in enumerate(want[len(keys):], len(keys)):
+            self.insert(lst, i, w, path)
+
+    @staticmethod
+    def uuid_of(v):
+        if hasattr(v, "container") and isinstance(v.container, LoroMap) and "uuid" in v.container.keys():
+            return v.container.get("uuid").value
+        return None
+
+    def tree(self, t, want, path):
+        t.enable_fractional_index(0)
+        key = lambda tid: f"{tid.counter}@{tid.peer}"
+        ids = {key(n): n for n in t.nodes()}
+        kept = set()
+
+        def place(parent, nodes):
+            for i, node in enumerate(nodes):
+                tid = ids.get(node.get("id"))
+                if tid is None or key(tid) in kept:
+                    tid = t.create_at(i, parent)
+                else:
+                    siblings = [key(s) for s in t.children(parent) or []]
+                    if key(tid) not in siblings or siblings.index(key(tid)) != i:
+                        t.mov_to(tid, i, parent)
+                kept.add(key(tid))
+                self.map(t.get_meta(tid), node.get("meta", {}), path + "/<node>/meta")
+                place(tid, node.get("children", []))
+
+        place(None, want)
+        for key, tid in ids.items():
+            if key not in kept and not t.is_node_deleted(tid):
+                t.delete(tid)
+
+
+def cmd_read(db, args):
+    for _, path, snapshot in rows(db, args.kind, args.prefix):
+        print(json.dumps({"path": path, "value": to_json(load(snapshot).get_deep_value()["root"])}))
+
+
+def cmd_write(db, args):
+    ensure_app_closed()
+    patcher = Patcher(Schema(db, args.kind))
+    with db:
+        for line in sys.stdin:
+            if not line.strip():
+                continue
+            req = json.loads(line)
+            row = db.execute(
+                "select document_id, snapshot from workspace_streams where kind = ? and scope = 0 and core_path = ?",
+                (args.kind, req["path"]),
+            ).fetchone()
+            if row is None:
+                sys.exit(f"no {args.kind} at {req['path']}")
+            doc = load(row[1])
+            before = doc.oplog_vv
+            patcher.map(doc.get_map("root"), from_json(req["value"]), "root")
+            doc.commit()
+            changed = doc.oplog_vv != before
+            if changed:
+                save(db, row[0], doc)
+            print(json.dumps({"path": req["path"], "changed": changed}))
+
+
+def cmd_backup(db, args):
+    for _, path, snapshot in rows(db, args.kind, args.prefix):
+        out = os.path.join(args.dir, path + ".loro")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, "wb") as f:
+            f.write(snapshot)
+        print(out)
+
+
+def cmd_restore(db, args):
+    ensure_app_closed()
+    patcher = Patcher(Schema(db, args.kind))
+    with db:
+        for file in args.files:
+            with open(file, "rb") as f:
+                backup = load(f.read())
+            uuid = backup.get_deep_value()["root"]["uuid"]
+            row = db.execute(
+                "select snapshot from workspace_streams where document_id = ? and scope = 0",
+                (bytes.fromhex(uuid.replace("-", "")),),
+            ).fetchone()
+            if row is None:
+                sys.exit(f"{file}: document {uuid} no longer exists in the workspace")
+            doc = load(row[0])
+            if doc.frontiers_to_vv(backup.oplog_frontiers) is not None:
+                doc.revert_to(backup.oplog_frontiers)
+            else:
+                patcher.map(doc.get_map("root"), backup.get_deep_value()["root"], "root")
+            doc.commit()
+            save(db, bytes.fromhex(uuid.replace("-", "")), doc)
+            print(f"restored {file}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kind", default="Presentation")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("read", help="print each document as a JSON line")
+    p.add_argument("prefix", nargs="?", help="library, e.g. 'Global Songs', or one document path")
+    sub.add_parser("write", help="apply JSON lines {path, value} from stdin")
+    p = sub.add_parser("backup", help="save raw snapshots to DIR/<path>.loro")
+    p.add_argument("prefix")
+    p.add_argument("dir")
+    p = sub.add_parser("restore", help="bring documents back to the state in .loro backups")
+    p.add_argument("files", nargs="+")
+    args = parser.parse_args()
+    db = sqlite3.connect(db_path(), timeout=10)
+    {"read": cmd_read, "write": cmd_write, "backup": cmd_backup, "restore": cmd_restore}[args.cmd](db, args)
+
+
+if __name__ == "__main__":
+    main()
