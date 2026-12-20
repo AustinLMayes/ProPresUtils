@@ -20,10 +20,16 @@ module ProStore
     raise "pro_store.py read failed" unless $?.success?
   end
 
-  def write(docs)
+  def read(kind)
+    out, status = Open3.capture2(PYTHON, BRIDGE, "--kind", kind, "read")
+    raise "pro_store.py read failed" unless status.success?
+    JSON.parse(out.lines.first)["value"]
+  end
+
+  def write(docs, kind: "Presentation")
     return if docs.empty?
     input = docs.map { |path, value| JSON.generate({path: path, value: value}) }.join("\n")
-    out, status = Open3.capture2(PYTHON, BRIDGE, "write", stdin_data: input)
+    out, status = Open3.capture2(PYTHON, BRIDGE, "--kind", kind, "write", stdin_data: input)
     raise "pro_store.py write failed" unless status.success?
     out.each_line { |line| res = JSON.parse(line); yield res["path"], res["changed"] if block_given? }
   end

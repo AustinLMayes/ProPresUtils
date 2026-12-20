@@ -1,0 +1,32 @@
+#!/usr/bin/env ruby
+require 'json'
+require 'optparse'
+require_relative '../build_spec'
+require_relative '../playlist_build'
+
+USAGE = "usage: bin/playlist write SPEC.json | bin/playlist arrangements LIBRARY/NAME [--pco NAME]"
+
+verb = ARGV.shift
+pco = nil
+OptionParser.new { |opts| opts.on("--pco NAME") { |name| pco = name } }.parse!
+abort USAGE unless ARGV.size == 1
+
+begin
+  case verb
+  when "write"
+    spec = JSON.parse(File.read(ARGV[0]))
+    errors = BuildSpec.errors(spec)
+    abort errors.join("\n") unless errors.empty?
+    abort "#{ARGV[0]} has no playlist" unless spec["playlist"]
+    puts JSON.pretty_generate(PlaylistBuild.write(spec["playlist"]))
+  when "arrangements"
+    arrangements = PlaylistBuild.arrangements_of(ARGV[0]) or abort "no presentation at #{ARGV[0]}"
+    names = arrangements.map { |arr| arr["name"] }
+    out = {"doc" => ARGV[0], "arrangements" => names}
+    out.merge!("pco" => pco, "resolved" => PlaylistBuild.resolve_arrangement(pco, names)) if pco
+    puts JSON.pretty_generate(out)
+  else abort USAGE
+  end
+rescue PlaylistBuild::Refused => e
+  abort e.message
+end

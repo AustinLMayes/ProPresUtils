@@ -1,0 +1,693 @@
+{
+ "templates": [
+  {
+   "playlist_items": [
+    {
+     "uuid": "21CEA0DD-BD2A-4AFF-9018-2D20803CB9D2",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.7459074854850769,
+        "red": 0.0,
+        "alpha": 1.0,
+        "blue": 0.0
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Pre Service"
+    },
+    {
+     "uuid": "F8EB4F88-A4B6-4261-8F93-EBA861E05594",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_PREPOST-BRAND.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_PREPOST-BRAND.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_PREPOST-BRAND"
+    },
+    {
+     "uuid": "F311AC01-BF93-404B-98AF-49B15D649DDB",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.9209567904472351,
+        "red": 0.0,
+        "alpha": 1.0,
+        "blue": 0.9227777123451233
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Opener"
+    },
+    {
+     "uuid": "27C42729-9F1D-4526-801E-D08B0781DAB0",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.0,
+        "red": 1.0,
+        "alpha": 1.0,
+        "blue": 0.9189372658729553
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Preliminaries"
+    },
+    {
+     "uuid": "6B8B259C-FB95-420B-8F99-D624042D881C",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_PRELIM-BRAND.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_PRELIM-BRAND.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_PRELIM-BRAND"
+    },
+    {
+     "uuid": "A0C9BEC6-4731-4C86-AEFC-B812F85C3BDD",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.46203023195266724,
+        "red": 0.0,
+        "alpha": 1.0,
+        "blue": 0.947902500629425
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Worship"
+    },
+    {
+     "uuid": "039BC3F6-C0D7-42D7-AF91-3A82B5C81F4E",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.0,
+        "red": 0.49333256483078003,
+        "alpha": 1.0,
+        "blue": 0.9546410441398621
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Sermon"
+    },
+    {
+     "uuid": "B428AE2A-71ED-41D4-BBCE-977C5B9AE4C4",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_SERMON - SUNDAY.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_SERMON%20-%20SUNDAY.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_SERMON - SUNDAY"
+    },
+    {
+     "uuid": "ACA07F5B-BD52-4C0C-9694-921AB634C2D5",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.0,
+        "red": 0.20028042793273926,
+        "alpha": 1.0,
+        "blue": 0.9543940424919128
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Altar"
+    },
+    {
+     "uuid": "AE9F2EF7-7BFD-497F-9AFF-35FC4203837E",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.0,
+        "red": 0.8044014573097229,
+        "alpha": 1.0,
+        "blue": 0.0
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Post Service"
+    },
+    {
+     "uuid": "514A93AA-F399-4E6E-B38C-1F64E8B60443",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_PREPOST-BRAND.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_PREPOST-BRAND.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_PREPOST-BRAND"
+    }
+   ],
+   "name": "01 Sunday Standard"
+  },
+  {
+   "playlist_items": [
+    {
+     "uuid": "14254A44-1BD1-41F2-8480-6966F5DE0ACA",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.7459074854850769,
+        "red": 0.0,
+        "alpha": 1.0,
+        "blue": 0.0
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Pre Service"
+    },
+    {
+     "uuid": "4D05DE8F-F42E-4F60-AD50-1DB7C0B018AC",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_PREPOST-BRAND.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_PREPOST-BRAND.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_PREPOST-BRAND"
+    },
+    {
+     "uuid": "FE620259-EACB-40DD-87F2-D4F94EA13343",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.9209567904472351,
+        "red": 0.0,
+        "alpha": 1.0,
+        "blue": 0.9227777123451233
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Opener"
+    },
+    {
+     "uuid": "586250EC-DF61-45CA-B231-1B2CDC9A7ECE",
+     "is_hidden": false,
+     "ItemType": {
+      "placeholder": {},
+      "__tag": "placeholder"
+     },
+     "name": "Song 1"
+    },
+    {
+     "uuid": "EA71742E-E189-4E44-85FB-94C6710E2D6B",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.0,
+        "red": 1.0,
+        "alpha": 1.0,
+        "blue": 0.9189372658729553
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Preliminaries"
+    },
+    {
+     "uuid": "E3747111-34DF-4893-B5E8-94401C9C9809",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_PRELIM-BRAND.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_PRELIM-BRAND.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_PRELIM-BRAND"
+    },
+    {
+     "uuid": "FD04729A-5152-4E26-AADC-1E5C330C0B09",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.46203023195266724,
+        "red": 0.0,
+        "alpha": 1.0,
+        "blue": 0.947902500629425
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Worship"
+    },
+    {
+     "uuid": "08696261-0316-4138-9E47-CA2F6FFDB12F",
+     "is_hidden": false,
+     "ItemType": {
+      "placeholder": {},
+      "__tag": "placeholder"
+     },
+     "name": "Song 2"
+    },
+    {
+     "uuid": "5EAD33B9-D1FE-4A97-8FA9-20A129970076",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.4140532612800598,
+        "red": 0.6841266751289368,
+        "alpha": 1.0,
+        "blue": 0.16600868105888367
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Personal Prayer"
+    },
+    {
+     "uuid": "76394CA6-1FE0-4363-B016-84FB955DC44C",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_PRAYER-LOOP.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_PRAYER-LOOP.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_PRAYER-LOOP"
+    },
+    {
+     "uuid": "4851CFA2-567E-4E19-927A-563638FA18B4",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.46203023195266724,
+        "red": 0.0,
+        "alpha": 1.0,
+        "blue": 0.947902500629425
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Worship"
+    },
+    {
+     "uuid": "57E9AF81-0539-4797-9A2E-5048151C0DF5",
+     "is_hidden": false,
+     "ItemType": {
+      "placeholder": {},
+      "__tag": "placeholder"
+     },
+     "name": "Song 3"
+    },
+    {
+     "uuid": "E6930F8F-A501-4183-8042-6F838D9DB74D",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.0,
+        "red": 0.8044014573097229,
+        "alpha": 1.0,
+        "blue": 0.0
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Post Service"
+    },
+    {
+     "uuid": "22110261-3E4F-44DC-A472-126CF3E9759B",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_PREPOST-BRAND.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_PREPOST-BRAND.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_PREPOST-BRAND"
+    }
+   ],
+   "name": "03 Prayer Gathering"
+  },
+  {
+   "playlist_items": [
+    {
+     "uuid": "05EE6E8A-9D9E-4500-9D62-C5FC03DBB2FA",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.7459074854850769,
+        "red": 0.0,
+        "alpha": 1.0,
+        "blue": 0.0
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Pre Service"
+    },
+    {
+     "uuid": "9EAB48E8-CF8E-42AC-9B7D-3937E4A50150",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_PREPOST-BRAND.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_PREPOST-BRAND.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_PREPOST-BRAND"
+    },
+    {
+     "uuid": "F4F35888-7D02-40AD-9450-FED0596CDAEE",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.9209567904472351,
+        "red": 0.0,
+        "alpha": 1.0,
+        "blue": 0.9227777123451233
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Worship"
+    },
+    {
+     "uuid": "72004539-CB32-4F04-A02E-7DD28E8A973D",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.0,
+        "red": 1.0,
+        "alpha": 1.0,
+        "blue": 0.9189372658729553
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Preliminaries"
+    },
+    {
+     "uuid": "264CDB7C-5FDC-4200-832E-8D2936504887",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_PRELIM-BRAND.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_PRELIM-BRAND.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_PRELIM-BRAND"
+    },
+    {
+     "uuid": "00705211-93F6-4FED-8118-928DA0FF5CFE",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.0,
+        "red": 0.49333256483078003,
+        "alpha": 1.0,
+        "blue": 0.9546410441398621
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Sermon"
+    },
+    {
+     "uuid": "5B9974EB-5E4E-4633-AE62-877629A076BF",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_SERMON%20-%20WED.pro",
+         "__tag": "absolute_string"
+        },
+        "platform": 1,
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_SERMON - WED.pro"
+         },
+         "__tag": "local"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_SERMON - WED"
+    },
+    {
+     "uuid": "0C444AF6-90DA-4F93-AD93-7B9F299544A2",
+     "is_hidden": false,
+     "ItemType": {
+      "header": {
+       "actions": [],
+       "color": {
+        "green": 0.0,
+        "red": 0.8044014573097229,
+        "alpha": 1.0,
+        "blue": 0.0
+       }
+      },
+      "__tag": "header"
+     },
+     "name": "Post Service"
+    },
+    {
+     "uuid": "8DC82D47-264E-45F6-ABE9-8FAD5A7205CC",
+     "is_hidden": false,
+     "ItemType": {
+      "presentation": {
+       "arrangement_name": "",
+       "arrangement": null,
+       "document_path": {
+        "RelativeFilePath": {
+         "local": {
+          "root": 10,
+          "path": "Libraries/Service Elements/_PREPOST-BRAND.pro"
+         },
+         "__tag": "local"
+        },
+        "platform": 1,
+        "Storage": {
+         "absolute_string": "file:///Users/productionteam/Documents/ProPresenter/Libraries/Service%20Elements/_PREPOST-BRAND.pro",
+         "__tag": "absolute_string"
+        }
+       },
+       "content_destination": 0
+      },
+      "__tag": "presentation"
+     },
+     "name": "_PREPOST-BRAND"
+    }
+   ],
+   "name": "02 Wednesday Standard"
+  }
+ ]
+}

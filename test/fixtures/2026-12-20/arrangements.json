@@ -1,0 +1,51 @@
+{
+ "Global Songs/Heaven - UPCI Music": [
+  {
+   "uuid": "FC4A4048-8691-41AC-8F8E-40DDEEE748BC",
+   "name": "v1 - UPCI Music"
+  }
+ ],
+ "Global Songs/Ask Me Why - Michael Bethany": [
+  {
+   "uuid": "B176B8AA-3652-47E4-AFE2-9A1271011B5D",
+   "name": "v1 - Original Recording"
+  },
+  {
+   "uuid": "C460C395-B068-40BC-9971-AE3B5E266B56",
+   "name": "v1.1 - No Reprise"
+  }
+ ],
+ "Global Songs/I Know A Name - Elevation Worship": [
+  {
+   "uuid": "F74E28A2-10A2-46FA-94BB-5AB77C469959",
+   "name": "v1 - SO BE IT"
+  }
+ ],
+ "Global Songs/What A God - SEU Worship": [
+  {
+   "uuid": "257A458C-CA99-47D5-91FB-64EAFA75D365",
+   "name": "v1 - Full"
+  },
+  {
+   "uuid": "F334767F-0BDE-497D-9B0C-6F54F4F5E93C",
+   "name": "v1.1 - Extended"
+  },
+  {
+   "uuid": "E17C365E-F2E2-47C5-8744-A7867EC94DD0",
+   "name": "v1.2 - TAG: Bridge"
+  },
+  {
+   "uuid": "F0158C61-345A-413A-AE38-3641901DCAF8",
+   "name": "v1.3 - ONLY Extended"
+  }
+ ],
+ "Service Elements/_SERMON - SUNDAY": [
+  {
+   "uuid": "F29A8EC8-2C9D-4397-B262-C7FFEE3DA91D",
+   "name": "s"
+  }
+ ],
+ "Utility/CFC": [],
+ "Service Elements/_PREPOST-BRAND": [],
+ "Service Elements/_PRELIM-BRAND": []
+}

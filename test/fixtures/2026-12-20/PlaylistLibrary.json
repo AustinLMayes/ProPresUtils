@@ -1,0 +1,513 @@
+{
+ "type": 1,
+ "live_video_playlist_nodes": [
+  {
+   "meta": {
+    "uuid": "981C6764-3D63-4BC2-A3AE-4C141101C874",
+    "Kind": {
+     "__tag": "playlist",
+     "playlist": {
+      "LinkData": {
+       "__tag": null
+      }
+     }
+    },
+    "name": "Video Inputs"
+   },
+   "children": []
+  }
+ ],
+ "playlists": [
+  {
+   "meta": {
+    "uuid": "9C89E3A7-2329-410A-B0AD-842CE60A753B",
+    "Kind": {
+     "group": {},
+     "__tag": "group"
+    },
+    "name": "PLAYLIST"
+   },
+   "children": [
+    {
+     "meta": {
+      "uuid": "1F83610A-F1C7-45B7-ACD9-CAA2A7DAD63E",
+      "Kind": {
+       "__tag": "playlist",
+       "playlist": {
+        "LinkData": {
+         "__tag": null
+        }
+       }
+      },
+      "name": "01 Sunday Standard"
+     },
+     "children": [
+      {
+       "meta": {
+        "uuid": "6BA6C320-870D-4BF2-BBE6-7BEA95889EEB",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "header": {
+            "actions": [],
+            "color": {
+             "green": 0.7459074854850769,
+             "red": 0.0,
+             "alpha": 1.0,
+             "blue": 0.0
+            }
+           },
+           "__tag": "header"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "Pre Service"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "C351AD05-3EB2-4EA6-916F-68777B6B0499",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "presentation": {
+            "arrangement_name": "",
+            "arrangement": null,
+            "document_path": {
+             "RelativeFilePath": {
+              "local": {
+               "root": 10,
+               "path": "Libraries/Service Elements/_PREPOST-BRAND.pro"
+              },
+              "__tag": "local"
+             },
+             "platform": 1,
+             "Storage": null
+            },
+            "content_destination": 0
+           },
+           "__tag": "presentation"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "_PREPOST-BRAND"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "5CF08E3E-5D81-4437-AAEE-2819242CD796",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "header": {
+            "actions": [],
+            "color": {
+             "green": 0.9209567904472351,
+             "red": 0.0,
+             "alpha": 1.0,
+             "blue": 0.9227777123451233
+            }
+           },
+           "__tag": "header"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "Opener"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "809413E0-D7D5-453D-B2D5-D8E149950CAC",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "presentation": {
+            "arrangement_name": "",
+            "arrangement": "FC4A4048-8691-41AC-8F8E-40DDEEE748BC",
+            "document_path": {
+             "RelativeFilePath": {
+              "local": {
+               "root": 10,
+               "path": "Libraries/Global Songs/Heaven - UPCI Music.pro"
+              },
+              "__tag": "local"
+             },
+             "platform": 1,
+             "Storage": null
+            },
+            "content_destination": 0
+           },
+           "__tag": "presentation"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "Heaven - UPCI Music"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "DA491AF1-193F-40F7-88D9-4D898476FAD5",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "header": {
+            "actions": [],
+            "color": {
+             "green": 0.0,
+             "red": 1.0,
+             "alpha": 1.0,
+             "blue": 0.9189372658729553
+            }
+           },
+           "__tag": "header"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "Preliminaries"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "9CA9281B-1DFB-477D-B114-FC69B93AD9C0",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "presentation": {
+            "arrangement_name": "",
+            "arrangement": null,
+            "document_path": {
+             "RelativeFilePath": {
+              "local": {
+               "root": 10,
+               "path": "Libraries/Service Elements/_PRELIM-BRAND.pro"
+              },
+              "__tag": "local"
+             },
+             "platform": 1,
+             "Storage": null
+            },
+            "content_destination": 0
+           },
+           "__tag": "presentation"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "_PRELIM-BRAND"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "1EA0CE07-67C0-44FF-8E7A-3C4AC5E06D4D",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "header": {
+            "actions": [],
+            "color": {
+             "green": 0.46203023195266724,
+             "red": 0.0,
+             "alpha": 1.0,
+             "blue": 0.947902500629425
+            }
+           },
+           "__tag": "header"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "Worship"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "3DCEDA80-DFCF-41B5-A262-F39AD24D0C99",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "presentation": {
+            "arrangement_name": "",
+            "arrangement": "B176B8AA-3652-47E4-AFE2-9A1271011B5D",
+            "document_path": {
+             "Storage": null,
+             "platform": 1,
+             "RelativeFilePath": {
+              "local": {
+               "root": 10,
+               "path": "Libraries/Global Songs/Ask Me Why - Michael Bethany.pro"
+              },
+              "__tag": "local"
+             }
+            },
+            "content_destination": 0
+           },
+           "__tag": "presentation"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "Ask Me Why - Michael Bethany"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "09C92980-523D-4D20-9701-3E7D092FB819",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "presentation": {
+            "arrangement_name": "",
+            "arrangement": "F74E28A2-10A2-46FA-94BB-5AB77C469959",
+            "document_path": {
+             "Storage": null,
+             "platform": 1,
+             "RelativeFilePath": {
+              "local": {
+               "root": 10,
+               "path": "Libraries/Global Songs/I Know A Name - Elevation Worship.pro"
+              },
+              "__tag": "local"
+             }
+            },
+            "content_destination": 0
+           },
+           "__tag": "presentation"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "I Know A Name - Elevation Worship"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "3769EE71-4D83-44EF-850D-D3FA9ACBC29A",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "presentation": {
+            "arrangement_name": "",
+            "arrangement": "257A458C-CA99-47D5-91FB-64EAFA75D365",
+            "document_path": {
+             "Storage": null,
+             "platform": 1,
+             "RelativeFilePath": {
+              "local": {
+               "root": 10,
+               "path": "Libraries/Global Songs/What A God - SEU Worship.pro"
+              },
+              "__tag": "local"
+             }
+            },
+            "content_destination": 0
+           },
+           "__tag": "presentation"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "What A God - SEU Worship"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "42D8D7D5-3418-4FE2-A7E5-C2D6314819A7",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "header": {
+            "actions": [],
+            "color": {
+             "green": 0.0,
+             "red": 0.49333256483078003,
+             "alpha": 1.0,
+             "blue": 0.9546410441398621
+            }
+           },
+           "__tag": "header"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "Sermon"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "47F251DB-7B0D-4BEC-BE96-0A1C39F0FF54",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "presentation": {
+            "arrangement_name": "",
+            "arrangement": null,
+            "document_path": {
+             "Storage": null,
+             "platform": 1,
+             "RelativeFilePath": {
+              "local": {
+               "root": 10,
+               "path": "Libraries/Service Elements/_SERMON - SUNDAY.pro"
+              },
+              "__tag": "local"
+             }
+            },
+            "content_destination": 0
+           },
+           "__tag": "presentation"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "_SERMON - SUNDAY"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "7C09ECF4-AD78-42FA-8053-AC2F69E5AEC5",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "presentation": {
+            "arrangement_name": "",
+            "arrangement": null,
+            "document_path": {
+             "RelativeFilePath": {
+              "local": {
+               "root": 10,
+               "path": "Libraries/Utility/CFC.pro"
+              },
+              "__tag": "local"
+             },
+             "platform": 1,
+             "Storage": null
+            },
+            "content_destination": 0
+           },
+           "__tag": "presentation"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "CFC"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "640B0A39-9433-4D7D-B0E2-CBD96252673B",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "header": {
+            "actions": [],
+            "color": {
+             "green": 0.0,
+             "red": 0.20028042793273926,
+             "alpha": 1.0,
+             "blue": 0.9543940424919128
+            }
+           },
+           "__tag": "header"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "Altar"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "83F8C86B-E2C7-4D02-8BDF-10AE6F7DA196",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "header": {
+            "actions": [],
+            "color": {
+             "green": 0.0,
+             "red": 0.8044014573097229,
+             "alpha": 1.0,
+             "blue": 0.0
+            }
+           },
+           "__tag": "header"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "Post Service"
+       },
+       "children": []
+      },
+      {
+       "meta": {
+        "uuid": "A99268AF-C7BC-4471-9B7E-C6B4CE781DFB",
+        "Kind": {
+         "item": {
+          "is_hidden": false,
+          "ItemType": {
+           "presentation": {
+            "arrangement_name": "",
+            "arrangement": null,
+            "document_path": {
+             "RelativeFilePath": {
+              "local": {
+               "root": 10,
+               "path": "Libraries/Service Elements/_PREPOST-BRAND.pro"
+              },
+              "__tag": "local"
+             },
+             "platform": 1,
+             "Storage": null
+            },
+            "content_destination": 0
+           },
+           "__tag": "presentation"
+          }
+         },
+         "__tag": "item"
+        },
+        "name": "_PREPOST-BRAND"
+       },
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

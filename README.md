@@ -53,6 +53,13 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   the styling it calls for (`S - BLACK` on a bright background, `S - White` otherwise). `bin/asset brightness FILE...`
   prints the last two without importing
 
+- `bin/playlist write SPEC.json` - Build the spec's playlist from its template, or rebuild it in place if one with that
+  name exists. Each slot goes under the template header it names: onto the template's own item for that doc, else the
+  next placeholder, else the end of the section. A header the template repeats only takes slots up to its placeholders.
+  A doc that doesn't exist is left out and an arrangement that doesn't exist is left unset; both are listed under
+  `missing`. `bin/playlist arrangements LIBRARY/NAME [--pco NAME]` lists a doc's arrangements, and with `--pco` picks
+  the one whose `vN` token matches exactly (`v1` → `v1 - …`, never `v1.1`), or none when it isn't the only one
+
 ## Tests
 ```
 for t in test/*_test.rb; do ruby $t; done

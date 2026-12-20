@@ -1,0 +1,135 @@
+require 'json'
+require_relative 'pro_store'
+
+module PlaylistBuild
+  TOKEN = /v\d+(?:\.\d+)*(?![\w.])/i
+
+  class Refused < StandardError; end
+
+  module_function
+
+  def write(spec)
+    template = ProStore.read("PlaylistTemplates")["templates"].find { |t| t["name"] == spec["template"] }
+    raise Refused, "no playlist template #{spec["template"].inspect}" unless template
+    arrangements = spec["slots"].map { |slot| slot["doc"] }.uniq.to_h { |doc| [doc, arrangements_of(doc)] }
+    built = items(template, spec["slots"], arrangements)
+    changed = false
+    ProStore.write([[nil, place(ProStore.read("PlaylistLibrary"), spec["name"], built[:items])]], kind: "PlaylistLibrary") do |_, c|
+      changed = c
+    end
+    {"playlist" => spec["name"], "changed" => changed, "missing" => built[:missing]}
+  end
+
+  def arrangements_of(doc)
+    ProStore.each_presentation(doc) { |path, pres| return pres["arrangements"] || [] if path == doc }
+    nil
+  end
+
+  def resolve_arrangement(pco, names)
+    return nil if pco.nil?
+    return pco if names.include?(pco)
+    token = pco[TOKEN] or return nil
+    matches = names.select { |name| name[/\A#{TOKEN}/]&.casecmp?(token) }
+    matches.one? ? matches.first : nil
+  end
+
+  def items(template, slots, arrangements)
+    sections = sections(template["playlist_items"])
+    missing = []
+    slots.each do |slot|
+      targets = sections.select { |section| section[:name] == slot["slot"] }
+      raise Refused, "no #{slot["slot"].inspect} header in #{template["name"]}" if targets.empty?
+      arrs = arrangements[slot["doc"]]
+      next missing << slot.merge("missing" => "doc") if arrs.nil?
+      uuid = arrs.find { |arr| arr["name"] == slot["arrangement"] }&.dig("uuid")
+      missing << slot.merge("missing" => "arrangement") if slot["arrangement"] && uuid.nil?
+      fill(targets, slot, presentation_item(slot["doc"], uuid))
+    end
+    {items: sections.flat_map { |section| section[:items].map { |entry| tidy(entry[:item]) } }, missing: missing}
+  end
+
+  def sections(template_items)
+    template_items.each_with_object([]) do |item, sections|
+      sections << {name: item["name"], items: []} if header?(item)
+      sections << {name: nil, items: []} if sections.empty?
+      sections.last[:items] << {item: ProStore.deep_copy(item), filled: header?(item)}
+    end
+  end
+
+  def fill(sections, slot, item)
+    open = sections.flat_map { |section| section[:items] }.reject { |entry| entry[:filled] }
+    entry = open.find { |e| doc_of(e[:item]) == slot["doc"] } || open.find { |e| tag(e[:item]) == "placeholder" }
+    if entry.nil?
+      raise Refused, "#{slot["slot"].inspect} is in the template more than once and has no placeholder left for #{slot["doc"]}" if sections.size > 1
+      sections[0][:items] << (entry = {})
+    end
+    entry.replace(item: item, filled: true)
+  end
+
+  def tidy(item)
+    return item unless tag(item) == "presentation"
+    presentation_item(doc_of(item), item.dig("ItemType", "presentation", "arrangement"))
+  end
+
+  def presentation_item(doc, arrangement)
+    {"name" => File.basename(doc), "is_hidden" => false, "ItemType" => {"__tag" => "presentation", "presentation" => {
+      "arrangement_name" => "", "arrangement" => arrangement, "content_destination" => 0,
+      "document_path" => {
+        "RelativeFilePath" => {"__tag" => "local", "local" => {"root" => 10, "path" => "Libraries/#{doc}.pro"}},
+        "platform" => 1, "Storage" => nil
+      }
+    }}}
+  end
+
+  def place(library, name, items)
+    library = ProStore.deep_copy(library)
+    node = find_playlist(library["playlists"], name) || new_playlist(library, name)
+    old = node["children"]
+    node["children"] = items.map { |item| item_node(item, take(old, item)) }
+    library
+  end
+
+  def find_playlist(nodes, name)
+    nodes.each do |node|
+      return node if node.dig("meta", "Kind", "__tag") == "playlist" && node.dig("meta", "name") == name
+      found = find_playlist(node["children"], name) and return found
+    end
+    nil
+  end
+
+  def new_playlist(library, name)
+    node = {"meta" => {"uuid" => ProStore.new_uuid, "name" => name,
+                       "Kind" => {"__tag" => "playlist", "playlist" => {"LinkData" => {"__tag" => nil}}}}, "children" => []}
+    group = library["playlists"].find { |n| n.dig("meta", "Kind", "__tag") == "group" }
+    (group ? group["children"] : library["playlists"]) << node
+    node
+  end
+
+  def take(nodes, item)
+    i = nodes.index do |node|
+      type = node.dig("meta", "Kind", "item", "ItemType")
+      node.dig("meta", "name") == item["name"] && type["__tag"] == tag(item) && doc_of("ItemType" => type) == doc_of(item)
+    end
+    i && nodes.delete_at(i)
+  end
+
+  def item_node(item, reuse)
+    node = {"meta" => {"uuid" => reuse ? reuse.dig("meta", "uuid") : ProStore.new_uuid, "name" => item["name"],
+                       "Kind" => {"__tag" => "item", "item" => {"is_hidden" => item["is_hidden"], "ItemType" => item["ItemType"]}}},
+            "children" => []}
+    reuse ? node.merge("id" => reuse["id"]) : node
+  end
+
+  def header?(item)
+    tag(item) == "header"
+  end
+
+  def tag(item)
+    item.dig("ItemType", "__tag")
+  end
+
+  def doc_of(item)
+    path = item.dig("ItemType", "presentation", "document_path", "RelativeFilePath", "local", "path")
+    path&.delete_prefix("Libraries/")&.delete_suffix(".pro")
+  end
+end
