@@ -121,12 +121,12 @@ module ProStore
     }
   end
 
-  def media_action(path, asset_id, width, height)
+  def media_action(path, asset_id, width, height, layer: 1)
     {
       "uuid" => new_uuid, "name" => "", "isEnabled" => true, "type" => 2,
       "duration" => 0.0, "delay_time" => 0.0, "label" => {"color" => nil, "text" => nil},
       "ActionTypeData" => {"__tag" => "media", "media" => {
-        "layer_type" => 1, "markers" => [], "MediaType" => {"__tag" => "audio", "audio" => {"audio_type" => 0}},
+        "layer_type" => layer, "markers" => [], "MediaType" => {"__tag" => "audio", "audio" => {"audio_type" => 0}},
         "element" => {
           "uuid" => new_uuid, "asset_id" => asset_id, "identity_schema_version" => "1",
           "metadata" => {

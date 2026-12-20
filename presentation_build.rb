@@ -1,10 +1,10 @@
 require 'base64'
 require 'digest'
-require 'fileutils'
 require 'json'
 require_relative 'asset'
 require_relative 'outline'
 require_relative 'pro_store'
+require_relative 'state_file'
 
 module PresentationBuild
   NAMESPACE = "propresutils/presentation"
@@ -17,7 +17,7 @@ module PresentationBuild
 
   def write(spec, spec_dir)
     workspace = ProStore.workspace_root
-    stamps = Stamps.new(workspace)
+    stamps = StateFile.new(workspace, "stamps", "PROPRES_STAMPS")
     current = spec["docs"].to_h { |doc| [doc["path"], presentation(doc["path"])] }
     current.each { |path, pres| check(path, pres, stamps[path], spec["stamp"]["plan_id"]) }
     themes = themes()
@@ -191,29 +191,6 @@ module PresentationBuild
         value.each_value { |v| index(v) }
       when Array then value.each { |v| index(v) }
       end
-    end
-  end
-
-  class Stamps
-    FILE = File.expand_path("~/.local/state/propresutils/stamps.json")
-
-    def initialize(workspace)
-      @file = ENV["PROPRES_STAMPS"] || FILE
-      @all = File.exist?(@file) ? JSON.parse(File.read(@file)) : {}
-      @stamps = (@all[workspace] ||= {})
-    end
-
-    def [](path)
-      @stamps[path]
-    end
-
-    def []=(path, stamp)
-      @stamps[path] = stamp
-    end
-
-    def save
-      FileUtils.mkdir_p(File.dirname(@file))
-      File.write(@file, JSON.pretty_generate(@all))
     end
   end
 end

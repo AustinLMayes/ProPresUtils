@@ -60,6 +60,14 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   `~/.local/state/propresutils/stamps.json` (`PROPRES_STAMPS` overrides): rebuilding for the same plan after the doc
   was edited exits 3 instead of overwriting it, a new plan overwrites last week's
 
+- `bin/theme set NAME --with-title FILE --without-title FILE [--theme PATH] [--service-at TIME]` - Make or retarget
+  the scripture theme pair `NAME TITLE` / `NAME NO TITLE` (in `02 GPC Standard/Theme` unless `--theme`). Each slide is
+  a copy of `S - BLACK` (bright with-title art) or `S - White` (otherwise) with its Blank as the background, so it's a
+  placeholder to restyle. A slide already on that art is left alone, so a rerun keeps the restyle. A pair it made is
+  recorded in `~/.local/state/propresutils/themes.json` (`PROPRES_THEMES` overrides). `bin/theme delete NAME` only
+  deletes a recorded pair, `bin/theme prune [--now TIME]` deletes the ones whose `--service-at` is 14 days gone.
+  `bin/theme list` prints every theme slide with its background
+
 - `bin/playlist write SPEC.json` - Build the spec's playlist from its template, or rebuild it in place if one with that
   name exists. Each slot goes under the template header it names: onto the template's own item for that doc, else the
   next placeholder, else the end of the section. A header the template repeats only takes slots up to its placeholders.

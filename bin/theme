@@ -1,0 +1,44 @@
+#!/usr/bin/env ruby
+require 'json'
+require 'optparse'
+require 'time'
+require_relative '../theme_build'
+
+USAGE = <<~TXT
+  usage: bin/theme list
+         bin/theme set NAME --with-title FILE --without-title FILE [--theme PATH] [--service-at TIME]
+         bin/theme delete NAME
+         bin/theme prune [--now TIME]
+TXT
+
+verb = ARGV.shift
+opts = {}
+OptionParser.new do |o|
+  o.on("--with-title FILE") { |file| opts[:title] = file }
+  o.on("--without-title FILE") { |file| opts[:no_title] = file }
+  o.on("--theme PATH") { |path| opts[:theme] = path }
+  o.on("--service-at TIME") { |time| opts[:service_at] = Time.parse(time).utc.iso8601 }
+  o.on("--now TIME") { |time| opts[:now] = Time.parse(time) }
+end.parse!
+
+begin
+  result =
+    case verb
+    when "list"
+      abort USAGE unless ARGV.empty?
+      ThemeBuild.list
+    when "set"
+      abort USAGE unless ARGV.size == 1 && opts[:title] && opts[:no_title]
+      ThemeBuild.set(ARGV[0], **opts.slice(:title, :no_title, :theme, :service_at))
+    when "delete"
+      abort USAGE unless ARGV.size == 1
+      ThemeBuild.delete(ARGV[0])
+    when "prune"
+      abort USAGE unless ARGV.empty?
+      ThemeBuild.prune(opts[:now] || Time.now)
+    else abort USAGE
+    end
+  puts JSON.pretty_generate(result)
+rescue ThemeBuild::Refused, PresentationBuild::Refused, Asset::Failed, SystemCallError, ArgumentError => e
+  abort e.message
+end
