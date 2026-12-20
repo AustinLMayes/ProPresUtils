@@ -28,6 +28,20 @@ module ProStore
     out.each_line { |line| res = JSON.parse(line); yield res["path"], res["changed"] if block_given? }
   end
 
+  def changes(path)
+    history(path).each_line.map { |line| JSON.parse(line) }
+  end
+
+  def presentation_at(path, time)
+    JSON.parse(history(path, "--at", time.to_i.to_s))["value"]
+  end
+
+  def history(*args)
+    out, status = Open3.capture2(PYTHON, BRIDGE, "history", *args)
+    raise "pro_store.py history failed" unless status.success?
+    out
+  end
+
   def deep_copy(value)
     Marshal.load(Marshal.dump(value))
   end

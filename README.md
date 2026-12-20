@@ -30,10 +30,15 @@ Quit ProPresenter before running anything that writes.
 - `playlist.rb` / `playlist_extractor.rb` - Still read the pre-22 `Playlists/Library` file
 - `bin/outline SPEC.json | EXPORT.json | --doc LIBRARY/NAME` - Validate a build spec (`schema/build-spec.json`) and print it as the dry-run outline, or print an existing doc the same way
 
+- `bin/history LIBRARY/NAME [--at TIME]` - List a doc's edits by day, or print it as it was at `TIME` (a bare date means the end of that day) in the export format `bin/outline` reads. History starts at the 22 migration (2026-12-05)
+
 ## Tests
 ```
 for t in test/*_test.rb; do ruby $t; done
 ```
+
+`test/fixtures/<date>/` holds each service's docs as they stood at service start (`bin/history --at "<date> 10:00"`)
+and `sources.json`, which points at that week's PCO plan and Dropbox notes.
 
 ## Backup/restore
 ```

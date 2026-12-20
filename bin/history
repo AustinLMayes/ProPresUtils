@@ -1,0 +1,28 @@
+#!/usr/bin/env ruby
+require 'json'
+require 'time'
+require_relative '../pro_store'
+
+USAGE = "usage: bin/history LIBRARY/NAME [--at TIME]   (a bare date means the end of that day)"
+
+def parse_time(arg)
+  time = Time.parse(arg)
+  arg.match?(/\A\d{4}-\d{2}-\d{2}\z/) ? time + 86_399 : time
+end
+
+def day_line(day, changes)
+  times = changes.map { |c| Time.at(c["timestamp"]).strftime("%H:%M") }.minmax.uniq
+  "#{day} #{times.join("-")}  #{changes.sum { |c| c["ops"] }} ops"
+end
+
+path = ARGV[0] or abort USAGE
+
+if ARGV[1] == "--at"
+  time = ARGV[2] or abort USAGE
+  puts JSON.generate({path: path, value: ProStore.presentation_at(path, parse_time(time))})
+  exit
+end
+
+stamped, unstamped = ProStore.changes(path).partition { |c| c["timestamp"] > 0 }
+puts "unstamped  #{unstamped.sum { |c| c["ops"] }} ops" unless unstamped.empty?
+stamped.group_by { |c| Time.at(c["timestamp"]).strftime("%Y-%m-%d %a") }.each { |day, changes| puts day_line(day, changes) }

@@ -19,7 +19,7 @@ import time
 import urllib.parse
 from collections import defaultdict
 
-from loro import ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroTree
+from loro import ID, ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroTree, VersionVector
 
 WORKSPACES = os.path.expanduser("~/Library/Application Support/RenewedVision/ProPresenter/Workspaces")
 UUID_KEY = re.compile(r"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$", re.I)
@@ -76,6 +76,36 @@ def rows(db, kind, prefix=None):
         sql += " and (core_path = ? or core_path like ? escape '\\')"
         args += [prefix, prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "/%"]
     return db.execute(sql + " order by core_path", args)
+
+
+def document(db, kind, path):
+    row = db.execute(
+        "select document_id, snapshot from workspace_streams where kind = ? and scope = 0 and core_path = ?",
+        (kind, path),
+    ).fetchone()
+    if row is None:
+        sys.exit(f"no {kind} at {path}")
+    return row
+
+
+def changes(doc):
+    for peer, (_, end) in doc.oplog_vv.to_spans().inner().items():
+        counter = 0
+        while counter < end:
+            change = doc.get_change(ID(peer, counter))
+            yield change
+            counter += change.len
+
+
+def version_at(doc, at):
+    vv, stopped = VersionVector(), set()
+    for change in changes(doc):
+        peer = change.id.peer
+        if peer in stopped or change.timestamp > at:
+            stopped.add(peer)
+            continue
+        vv.set_end(ID(peer, change.id.counter + change.len))
+    return vv
 
 
 def save(db, document_id, doc):
@@ -262,12 +292,7 @@ def cmd_write(db, args):
             if not line.strip():
                 continue
             req = json.loads(line)
-            row = db.execute(
-                "select document_id, snapshot from workspace_streams where kind = ? and scope = 0 and core_path = ?",
-                (args.kind, req["path"]),
-            ).fetchone()
-            if row is None:
-                sys.exit(f"no {args.kind} at {req['path']}")
+            row = document(db, args.kind, req["path"])
             doc = load(row[1])
             before = doc.oplog_vv
             patcher.map(doc.get_map("root"), from_json(req["value"]), "root")
@@ -276,6 +301,22 @@ def cmd_write(db, args):
             if changed:
                 save(db, row[0], doc)
             print(json.dumps({"path": req["path"], "changed": changed}))
+
+
+def cmd_history(db, args):
+    doc = load(document(db, args.kind, args.path)[1])
+    if args.at is None:
+        for change in sorted(changes(doc), key=lambda c: c.lamport):
+            print(json.dumps({"timestamp": change.timestamp, "peer": change.id.peer, "counter": change.id.counter,
+                              "ops": change.len}))
+        return
+    vv = version_at(doc, args.at)
+    if vv == VersionVector():
+        sys.exit(f"{args.path} has no edits before {args.at}")
+    doc.checkout(doc.vv_to_frontiers(vv))
+    if doc.state_vv != vv:
+        sys.exit(f"{args.path}: edits before {args.at} depend on later ones")
+    print(json.dumps({"path": args.path, "value": to_json(doc.get_deep_value()["root"])}))
 
 
 def cmd_backup(db, args):
@@ -318,6 +359,9 @@ def main():
     p = sub.add_parser("read", help="print each document as a JSON line")
     p.add_argument("prefix", nargs="?", help="library, e.g. 'Global Songs', or one document path")
     sub.add_parser("write", help="apply JSON lines {path, value} from stdin")
+    p = sub.add_parser("history", help="list a document's edits, or print it as it was at a unix time")
+    p.add_argument("path")
+    p.add_argument("--at", type=int)
     p = sub.add_parser("backup", help="save raw snapshots to DIR/<path>.loro")
     p.add_argument("prefix")
     p.add_argument("dir")
@@ -325,7 +369,8 @@ def main():
     p.add_argument("files", nargs="+")
     args = parser.parse_args()
     db = sqlite3.connect(db_path(), timeout=10)
-    {"read": cmd_read, "write": cmd_write, "backup": cmd_backup, "restore": cmd_restore}[args.cmd](db, args)
+    {"read": cmd_read, "write": cmd_write, "history": cmd_history, "backup": cmd_backup,
+     "restore": cmd_restore}[args.cmd](db, args)
 
 
 if __name__ == "__main__":

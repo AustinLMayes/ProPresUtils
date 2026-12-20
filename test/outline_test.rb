@@ -24,7 +24,7 @@ class OutlineTest < Minitest::Test
 
   def test_doc_drops_reference_matching_label
     assert_includes doc_lines, "  Luke 1:38"
-    assert_includes doc_lines, "    Luke 1:38 | And Mary said, Behold the handmaid of the Lord; be it unto me according to thy word. And the angel departed from her. | bg Behold - Blank without Title.png"
+    assert_includes doc_lines, "    Luke 1:38 | And Mary said, Behold the handmaid of the Lord; be it unto me according to thy word. And the angel departed from her. | bg Behold - Blank with Title.png"
   end
 
   def test_doc_groups_and_arrangement

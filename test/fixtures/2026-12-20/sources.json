@@ -1,0 +1,16 @@
+{
+  "pco": {
+    "service_type_id": "393078",
+    "plan_id": "86380455"
+  },
+  "dropbox": {
+    "folder": "/GPC/GPC Sunday Services Media/2026/Sundays/12.20.2026",
+    "notes": [
+      "Behold Sermon Series - Week 2/_Behold - Sermon Notes.docx",
+      "Behold Sermon Series - Week 2/_Behold - Sermon Notes.pdf"
+    ]
+  },
+  "docs": {
+    "Service Elements/_SERMON - SUNDAY": "bin/history --at \"2026-12-20 10:00\""
+  }
+}

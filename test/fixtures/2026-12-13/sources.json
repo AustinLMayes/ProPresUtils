@@ -1,0 +1,13 @@
+{
+  "pco": {
+    "service_type_id": "393078",
+    "plan_id": "86380454"
+  },
+  "dropbox": {
+    "folder": "/GPC/GPC Sunday Services Media/2026/Sundays/12.13.2026",
+    "notes": []
+  },
+  "docs": {
+    "Service Elements/_SERMON - SUNDAY": "bin/history --at \"2026-12-13 10:00\""
+  }
+}
