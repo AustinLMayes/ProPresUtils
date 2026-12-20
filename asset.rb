@@ -54,6 +54,13 @@ module Asset
     end
   end
 
+  def size(file)
+    out, err, status = Open3.capture3("sips", "-g", "pixelWidth", "-g", "pixelHeight", file)
+    width, height = out[/pixelWidth: (\d+)/, 1], out[/pixelHeight: (\d+)/, 1]
+    raise Failed, "#{file}: #{err.strip}" unless status.success? && width && height
+    [width.to_i, height.to_i]
+  end
+
   def mean_luma(bmp)
     offset = bmp[10, 4].unpack1("V")
     width, height = bmp[18, 8].unpack("l<l<")

@@ -3,43 +3,12 @@ require 'json'
 require 'open3'
 require 'tmpdir'
 require_relative '../playlist_build'
+require_relative 'test_store'
 
 class PlaylistTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   FIXTURES = File.join(ROOT, "test/fixtures")
   MAIN = "0E7C0D0B-4F43-4D2A-9C8E-3A6F0F6B8D11"
-  BUILD_STORE = <<~PY
-    import json, sqlite3, sys, uuid
-    from loro import ExportMode, LoroDoc, LoroTree
-
-    def add_nodes(tree, parent, nodes):
-        for i, node in enumerate(nodes):
-            tid = tree.create_at(i, parent)
-            meta = tree.get_meta(tid)
-            for k, v in node["meta"].items():
-                meta.insert(k, v)
-            add_nodes(tree, tid, node["children"])
-
-    db = sqlite3.connect(sys.argv[1])
-    db.execute("create table workspace_streams (document_id, scope, kind, core_path, snapshot, version_vector, sha256,"
-               " byte_count, updated_at_ms, last_shared_version_vector, last_shared_version_vector_absence_reason)")
-    for row in json.loads(sys.argv[2]):
-        doc = LoroDoc()
-        root = doc.get_map("root")
-        for k, v in row["value"].items():
-            if k in row.get("trees", []):
-                tree = root.insert_container(k, LoroTree())
-                tree.enable_fractional_index(0)
-                add_nodes(tree, None, v)
-            else:
-                root.insert(k, v)
-        doc.commit()
-        snapshot = doc.export(ExportMode.Snapshot())
-        vv = doc.oplog_vv.encode()
-        db.execute("insert into workspace_streams values (?, 0, ?, ?, ?, ?, ?, ?, 0, ?, null)",
-                   (uuid.uuid4().bytes, row["kind"], row.get("path"), snapshot, vv, b"", len(snapshot), vv))
-    db.commit()
-  PY
 
   def setup
     @dir = Dir.mktmpdir
@@ -67,7 +36,7 @@ class PlaylistTest < Minitest::Test
       {kind: "PlaylistLibrary", value: JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/PlaylistLibrary.json"))),
        trees: %w[playlists live_video_playlist_nodes]}
     ] + @arrangements.map { |path, arrs| {kind: "Presentation", path: path, value: {name: File.basename(path), arrangements: arrs}} }
-    _, err, status = Open3.capture3(python, "-c", BUILD_STORE, @db, JSON.generate(rows))
+    _, err, status = TestStore.build(@db, rows)
     assert status.success?, err
   end
 

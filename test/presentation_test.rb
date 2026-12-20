@@ -1,0 +1,187 @@
+require 'minitest/autorun'
+require 'json'
+require 'open3'
+require 'tmpdir'
+require_relative '../presentation_build'
+require_relative 'test_store'
+
+class PresentationTest < Minitest::Test
+  ROOT = File.expand_path("..", __dir__)
+  FIXTURES = File.join(ROOT, "test/fixtures")
+  SERMON = "Service Elements/_SERMON - SUNDAY"
+  BLANK_ASSET = "E5F45BF9-30C8-41B8-9C63-671658868E30"
+
+  def setup
+    @dir = Dir.mktmpdir
+    @workspace = File.join(@dir, "workspace")
+    @db = File.join(@workspace, "DocumentStore/workspace-v1.sqlite3")
+    FileUtils.mkdir_p([File.dirname(@db), File.join(@workspace, "Media/Assets")])
+    @spec_dir = File.join(@dir, "week")
+    FileUtils.mkdir_p(@spec_dir)
+    @spec = JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/build-spec.json")))
+    @spec.delete("playlist")
+    images.each_with_index { |name, i| bmp(name, i * 10, 0, 0) }
+    build_store
+  end
+
+  def teardown
+    FileUtils.rm_rf(@dir)
+  end
+
+  def env
+    {"PROPRES_DB" => @db, "PROPRES_STAMPS" => File.join(@dir, "stamps.json")}
+  end
+
+  def images
+    @spec["docs"][0]["groups"].flat_map { |g| g["slides"] }.select { |s| s["kind"] == "image" }.map { |s| s["file"] }
+  end
+
+  def bmp(name, *rgb)
+    pixels = ([rgb.reverse] * 16).flatten.pack("C*")
+    header = ["BM", 54 + pixels.bytesize, 0, 54, 40, 4, -4, 1, 24, 0, pixels.bytesize, 2835, 2835, 0, 0]
+    File.binwrite(File.join(@spec_dir, name), header.pack("a2V4l<2v2V6") + pixels)
+  end
+
+  def build_store
+    sermon = JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/_SERMON - SUNDAY.json")))
+    theme = JSON.parse(File.read(File.join(FIXTURES, "themes/02 GPC Standard Theme.json")))
+    _, err, status = TestStore.build(@db, [
+      {kind: "Presentation", path: SERMON, value: sermon["value"], trees: %w[cue_group_placements]},
+      {kind: "Theme", path: theme["path"], value: theme["value"]}
+    ])
+    assert status.success?, err
+  end
+
+  def run_write(spec = @spec)
+    file = File.join(@spec_dir, "build-spec.json")
+    File.write(file, JSON.generate(spec))
+    Open3.capture3(env, File.join(ROOT, "bin/presentation"), "write", file)
+  end
+
+  def write(spec = @spec)
+    out, err, status = run_write(spec)
+    assert status.success?, err
+    JSON.parse(out)
+  end
+
+  def doc
+    out, err, status = Open3.capture3(env, TestStore::PYTHON, File.join(ROOT, "pro_store.py"), "read", SERMON)
+    assert status.success?, err
+    JSON.parse(out.lines.first)["value"]
+  end
+
+  def outline
+    Outline.doc(SERMON, doc)
+  end
+
+  def edit_first_scripture(text)
+    edited = doc
+    cue = edited["cues"].values.find { |c| c["actions"][0].dig("label", "text") == "Luke 1:30" }
+    PresentationBuild.retext(PresentationBuild.element(ProStore.slide(cue["actions"][0])["base_slide"], "Scripture", {}), text)
+    input = JSON.generate({path: SERMON, value: edited})
+    _, err, status = Open3.capture3(env, TestStore::PYTHON, File.join(ROOT, "pro_store.py"), "write", stdin_data: input)
+    assert status.success?, err
+  end
+
+  def test_builds_the_sermon_doc_from_the_spec
+    result = write
+
+    assert result["docs"][0]["changed"]
+    lines = outline
+    assert_equal [SERMON, "  Blank", "    image Behold - Blank without Title.png", "  Title", "    image Behold - Title.png",
+                  "  Luke 1:30-38",
+                  "    Luke 1:30 | And the angel said unto her, Fear not, Mary: for thou hast found favour with God. | bg Behold - Blank without Title.png"],
+                 lines.first(7)
+    assert_includes lines, "    Acts 1:8 | But ye shall receive power, after that the Holy Ghost is come upon you: and ye shall be witnesses unto me both in Jerusalem, and in all Judaea, and in Samaria, and unto the uttermost part of the earth. | bg Behold - Blank with Title.png"
+    assert_equal Outline.spec(@spec.merge("playlist" => nil)).grep(/arrangement/), lines.grep(/arrangement/)
+    refute_includes lines, "  arrangement s: (empty)"
+  end
+
+  def test_each_verse_slide_is_labelled_and_referenced_with_that_verse
+    write
+    cue = doc["cues"].values.find { |c| c["actions"][0].dig("label", "text") == "Luke 1:37" }
+    elements = ProStore.slide(cue["actions"][0])["base_slide"]["elements"]
+
+    assert_equal [["Scripture", ["For with God nothing shall be impossible."]], ["Reference", ["Luke 1:37"]]],
+                 elements.map { |e| [e.dig("element", "name"), ProStore.element_lines(e)] }
+    assert_equal [[], [{"Attribute" => {"capitalization" => 1, "__tag" => "capitalization"}, "range" => {"end" => 9, "start" => 0}}]],
+                 elements.map { |e| e.dig("element", "text", "attributes", "custom_attributes") }
+  end
+
+  def test_images_are_imported_and_reuse_the_theme_background_asset
+    result = write
+
+    assert_equal images.map { |name| "Media/Assets/#{name}" }.sort, result["imported"].sort
+    blank = doc["cues"].values.find { |c| c["actions"][0].dig("label", "text") == "Behold - Blank without Title.png" }
+    element = blank["actions"][1].dig("ActionTypeData", "media", "element")
+    assert_equal BLANK_ASSET, element["asset_id"]
+    assert_equal({"height" => 4.0, "width" => 4.0}, element.dig("TypeProperties", "image", "drawing", "natural_size"))
+  end
+
+  def test_rewriting_the_same_spec_changes_nothing
+    write
+    before = doc
+
+    result = write
+    refute result["docs"][0]["changed"]
+    assert_empty result["imported"]
+    assert_equal before, doc
+  end
+
+  def test_refuses_a_doc_edited_since_it_was_built_for_this_plan
+    write
+    edit_first_scripture("Hand edited")
+    before = doc
+
+    _, err, status = run_write
+    assert_equal 3, status.exitstatus
+    assert_match(/changed since it was built for plan 86380455/, err)
+    assert_equal before, doc
+  end
+
+  def test_a_new_plan_overwrites_last_weeks_edits
+    write
+    edit_first_scripture("Hand edited")
+    next_week = @spec.merge("stamp" => @spec["stamp"].merge("plan_id" => "86380456"))
+
+    assert write(next_week)["docs"][0]["changed"]
+    assert_includes outline.join("\n"), "Fear not, Mary"
+  end
+
+  def test_scripture_text_keeps_quotes_braces_and_non_latin_characters
+    text = "He said, “Fear not {Mary}” \\ — א \u{1F54A}\nSecond line"
+    @spec["docs"][0]["groups"][2]["slides"][0]["text"] = text
+    write
+
+    cue = doc["cues"].values.find { |c| c["actions"][0].dig("label", "text") == "Luke 1:30" }
+    scripture = ProStore.slide(cue["actions"][0])["base_slide"]["elements"][0]
+    assert_equal text.split("\n"), ProStore.element_lines(scripture)
+    assert_equal [], scripture.dig("element", "text", "attributes", "custom_attributes")
+  end
+
+  def test_unknown_theme_is_refused_before_anything_is_written
+    before = doc
+    @spec["docs"][0]["groups"][2]["theme"] = "S - NOPE"
+    _, err, status = run_write
+
+    refute status.success?
+    assert_match(/no theme slide "S - NOPE"/, err)
+    assert_equal before, doc
+    refute File.exist?(File.join(@dir, "stamps.json"))
+  end
+
+  def test_missing_doc_is_refused
+    @spec["docs"][0]["path"] = "Service Elements/_SERMON - NOPE"
+    _, err, status = run_write
+
+    refute status.success?
+    assert_match(/no presentation at Service Elements\/_SERMON - NOPE/, err)
+  end
+
+  def test_element_lines_reads_cocoa_unicode_escapes
+    rtf = "{\\rtf1\\ansi\\ansicpg1252\\cocoartf2907\n\\f0\\fs100 \\cf2 Yes I'v\\uc0\\u1077  got it\\\nOl\\'e9}"
+    element = {"element" => {"text" => {"rtf_data" => {"$bytes" => Base64.strict_encode64(rtf)}}}}
+
+    assert_equal ["Yes I'vе got it", "Olé"], ProStore.element_lines(element)
+  end
+end

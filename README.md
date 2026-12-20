@@ -53,6 +53,13 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   the styling it calls for (`S - BLACK` on a bright background, `S - White` otherwise). `bin/asset brightness FILE...`
   prints the last two without importing
 
+- `bin/presentation write SPEC.json` - Rebuild each of the spec's docs (they must already exist) from its groups and
+  arrangements. Scripture slides are copies of their theme slide with the verse in `Scripture` and `Reference`, image
+  files are imported into `Media/Assets` and `media-ref`s must already be there. Run it before `bin/playlist`, which
+  pins the arrangements it makes. Each doc gets a stamp (plan, input hash, outline hash) in
+  `~/.local/state/propresutils/stamps.json` (`PROPRES_STAMPS` overrides): rebuilding for the same plan after the doc
+  was edited exits 3 instead of overwriting it, a new plan overwrites last week's
+
 - `bin/playlist write SPEC.json` - Build the spec's playlist from its template, or rebuild it in place if one with that
   name exists. Each slot goes under the template header it names: onto the template's own item for that doc, else the
   next placeholder, else the end of the section. A header the template repeats only takes slots up to its placeholders.

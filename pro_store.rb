@@ -10,8 +10,8 @@ module ProStore
 
   module_function
 
-  def each_presentation(library = nil)
-    IO.popen([PYTHON, BRIDGE, "read", *library]) do |io|
+  def each_presentation(library = nil, kind: "Presentation")
+    IO.popen([PYTHON, BRIDGE, "--kind", kind, "read", *library]) do |io|
       io.each_line do |line|
         doc = JSON.parse(line)
         yield doc["path"], doc["value"]
@@ -121,6 +121,43 @@ module ProStore
     }
   end
 
+  def media_action(path, asset_id, width, height)
+    {
+      "uuid" => new_uuid, "name" => "", "isEnabled" => true, "type" => 2,
+      "duration" => 0.0, "delay_time" => 0.0, "label" => {"color" => nil, "text" => nil},
+      "ActionTypeData" => {"__tag" => "media", "media" => {
+        "layer_type" => 1, "markers" => [], "MediaType" => {"__tag" => "audio", "audio" => {"audio_type" => 0}},
+        "element" => {
+          "uuid" => new_uuid, "asset_id" => asset_id, "identity_schema_version" => "1",
+          "metadata" => {
+            "artist" => nil, "information" => nil, "manufacture_name" => nil, "color_format" => 1,
+            "manufacture_url" => {"RelativeFilePath" => nil, "platform" => 1, "Storage" => nil},
+            "format" => File.extname(path).delete_prefix(".").downcase
+          },
+          "TypeProperties" => {"__tag" => "image", "image" => {
+            "drawing" => {
+              "crop_insets" => {"bottom" => 0.0, "right" => 0.0, "left" => 0.0, "top" => 0.0},
+              "alpha_type" => 1, "native_rotation" => 0, "scale_alignment" => 0, "selected_effect_preset_uuid" => nil,
+              "scale_behavior" => 0, "crop_enable" => false,
+              "custom_image_bounds" => {"origin" => {"x" => 0.0, "y" => 0.0}, "size" => {"height" => 0.0, "width" => 0.0}},
+              "alpha_inverted" => false, "effects" => [], "custom_image_rotation" => 0.0,
+              "flipped_horizontally" => false, "flipped_vertically" => false, "custom_image_aspect_locked" => false,
+              "is_blurred" => false, "natural_size" => {"height" => height.to_f, "width" => width.to_f}
+            },
+            "source" => {"SourceType" => {"__tag" => "file", "file" => {"url" => {
+              "Storage" => nil, "platform" => 1,
+              "RelativeFilePath" => {"__tag" => "local", "local" => {"root" => 10, "path" => path}}
+            }}}},
+            "file" => {
+              "local_url" => {"RelativeFilePath" => nil, "platform" => 0, "Storage" => nil},
+              "remote_properties" => {"procontent" => {"download_identifier" => nil}}
+            }
+          }}
+        }
+      }}
+    }
+  end
+
   def slide(action)
     action.dig("ActionTypeData", "slide", "Slide", "presentation")
   end
@@ -128,8 +165,14 @@ module ProStore
   def element_lines(element)
     rtf = element.dig("element", "text", "rtf_data", "$bytes")
     return [] if rtf.nil?
-    RubyRTF::Parser.new(unknown_control_warning_enabled: false).parse(Base64.decode64(rtf))
+    RubyRTF::Parser.new(unknown_control_warning_enabled: false).parse(decode_unicode(Base64.decode64(rtf)))
       .sections.map { |s| s[:text].strip }.reject(&:empty?)
+  end
+
+  def decode_unicode(rtf)
+    rtf.force_encoding("UTF-8").gsub(/(?:(?:\\uc0)?\\u-?\d+ ?)+/) do |run|
+      run.scan(/\\u(-?\d+)/).map { |(n)| n.to_i % 65536 }.pack("n*").force_encoding("UTF-16BE").encode("UTF-8")
+    end
   end
 
   def cue_text(cue)

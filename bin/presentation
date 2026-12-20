@@ -1,0 +1,21 @@
+#!/usr/bin/env ruby
+require 'json'
+require_relative '../build_spec'
+require_relative '../presentation_build'
+
+USAGE = "usage: bin/presentation write SPEC.json (exit 3: a doc changed since it was built for this plan)"
+
+abort USAGE unless ARGV.size == 2 && ARGV[0] == "write"
+
+spec = JSON.parse(File.read(ARGV[1]))
+errors = BuildSpec.errors(spec)
+abort errors.join("\n") unless errors.empty?
+
+begin
+  puts JSON.pretty_generate(PresentationBuild.write(spec, File.dirname(File.expand_path(ARGV[1]))))
+rescue PresentationBuild::Changed => e
+  warn e.message
+  exit 3
+rescue PresentationBuild::Refused, Asset::Failed => e
+  abort e.message
+end
