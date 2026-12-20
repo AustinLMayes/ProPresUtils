@@ -28,6 +28,12 @@ Quit ProPresenter before running anything that writes.
     - Clearing the selected arrangement
 - `text_extractor.rb OUT_DIR [LIBRARY]` - Extract all text content from a document and save it to a text file that can be directly re-imported and result in the same base document
 - `playlist.rb` / `playlist_extractor.rb` - Still read the pre-22 `Playlists/Library` file
+- `bin/outline SPEC.json | EXPORT.json | --doc LIBRARY/NAME` - Validate a build spec (`schema/build-spec.json`) and print it as the dry-run outline, or print an existing doc the same way
+
+## Tests
+```
+for t in test/*_test.rb; do ruby $t; done
+```
 
 ## Backup/restore
 ```

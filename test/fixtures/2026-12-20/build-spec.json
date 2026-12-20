@@ -1,0 +1,372 @@
+{
+  "service": {
+    "date": "2026-12-20",
+    "type": "sunday-am",
+    "title": "Christmas for Christ Sunday"
+  },
+  "stamp": {
+    "plan_id": "86380455",
+    "input_hash": "sha256:4fc989cfad2de42667cd2e687a7ec09d215bb53b0a03d69d2f11cb9218d9b995"
+  },
+  "docs": [
+    {
+      "path": "Service Elements/_SERMON - SUNDAY",
+      "groups": [
+        {
+          "name": "Blank",
+          "slides": [
+            {
+              "kind": "image",
+              "file": "Behold - Blank without Title.png"
+            }
+          ]
+        },
+        {
+          "name": "Title",
+          "slides": [
+            {
+              "kind": "image",
+              "file": "Behold - Title.png"
+            }
+          ]
+        },
+        {
+          "name": "Luke 1:30-38",
+          "theme": "S - THEMED NO TITLE",
+          "slides": [
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:30",
+              "text": "And the angel said unto her, Fear not, Mary: for thou hast found favour with God.",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:31",
+              "text": "And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:32",
+              "text": "He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:33",
+              "text": "And he shall reign over the house of Jacob for ever; and of his kingdom there shall be no end.",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:34",
+              "text": "Then said Mary unto the angel, How shall this be, seeing I know not a man?",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:35",
+              "text": "And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:36",
+              "text": "And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:37",
+              "text": "For with God nothing shall be impossible.",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:38",
+              "text": "And Mary said, Behold the handmaid of the Lord; be it unto me according to thy word. And the angel departed from her.",
+              "translation": "KJV"
+            }
+          ]
+        },
+        {
+          "name": "Slide 1",
+          "slides": [
+            {
+              "kind": "image",
+              "file": "Behold - Slide 1.png"
+            }
+          ]
+        },
+        {
+          "name": "Slide 2",
+          "slides": [
+            {
+              "kind": "image",
+              "file": "Behold - Slide 2.png"
+            }
+          ]
+        },
+        {
+          "name": "Slide 3",
+          "slides": [
+            {
+              "kind": "image",
+              "file": "Behold - Slide 3.png"
+            }
+          ]
+        },
+        {
+          "name": "Slide 4",
+          "slides": [
+            {
+              "kind": "image",
+              "file": "Behold - Slide 4.png"
+            }
+          ]
+        },
+        {
+          "name": "Slide 5",
+          "slides": [
+            {
+              "kind": "image",
+              "file": "Behold - Slide 5.png"
+            }
+          ]
+        },
+        {
+          "name": "Slide 6",
+          "slides": [
+            {
+              "kind": "image",
+              "file": "Behold - Slide 6.png"
+            }
+          ]
+        },
+        {
+          "name": "Slide 7",
+          "slides": [
+            {
+              "kind": "image",
+              "file": "Behold - Slide 7.png"
+            }
+          ]
+        },
+        {
+          "name": "Luke 1:31-35",
+          "theme": "S - THEMED TITLE",
+          "slides": [
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:31",
+              "text": "And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:32",
+              "text": "He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:33",
+              "text": "And he shall reign over the house of Jacob for ever; and of his kingdom there shall be no end.",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:34",
+              "text": "Then said Mary unto the angel, How shall this be, seeing I know not a man?",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:35",
+              "text": "And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.",
+              "translation": "KJV"
+            }
+          ]
+        },
+        {
+          "name": "Acts 1:8",
+          "theme": "S - THEMED TITLE",
+          "slides": [
+            {
+              "kind": "scripture",
+              "reference": "Acts 1:8",
+              "text": "But ye shall receive power, after that the Holy Ghost is come upon you: and ye shall be witnesses unto me both in Jerusalem, and in all Judaea, and in Samaria, and unto the uttermost part of the earth.",
+              "translation": "KJV"
+            }
+          ]
+        },
+        {
+          "name": "Acts 2:38",
+          "theme": "S - THEMED TITLE",
+          "slides": [
+            {
+              "kind": "scripture",
+              "reference": "Acts 2:38",
+              "text": "Then Peter said unto them, Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins, and ye shall receive the gift of the Holy Ghost.",
+              "translation": "KJV"
+            }
+          ]
+        },
+        {
+          "name": "Luke 1:38",
+          "theme": "S - THEMED TITLE",
+          "slides": [
+            {
+              "kind": "scripture",
+              "reference": "Luke 1:38",
+              "text": "And Mary said, Behold the handmaid of the Lord; be it unto me according to thy word. And the angel departed from her.",
+              "translation": "KJV"
+            }
+          ]
+        },
+        {
+          "name": "Matthew 2:1-2",
+          "theme": "S - THEMED TITLE",
+          "slides": [
+            {
+              "kind": "scripture",
+              "reference": "Matthew 2:1",
+              "text": "Now when Jesus was born in Bethlehem of Judaea in the days of Herod the king, behold, there came wise men from the east to Jerusalem,",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Matthew 2:2",
+              "text": "Saying, Where is he that is born King of the Jews? for we have seen his star in the east, and are come to worship him.",
+              "translation": "KJV"
+            }
+          ]
+        },
+        {
+          "name": "Matthew 2:9-11",
+          "theme": "S - THEMED TITLE",
+          "slides": [
+            {
+              "kind": "scripture",
+              "reference": "Matthew 2:9",
+              "text": "When they had heard the king, they departed; and, lo, the star, which they saw in the east, went before them, till it came and stood over where the young child was.",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Matthew 2:10",
+              "text": "When they saw the star, they rejoiced with exceeding great joy.",
+              "translation": "KJV"
+            },
+            {
+              "kind": "scripture",
+              "reference": "Matthew 2:11",
+              "text": "And when they were come into the house, they saw the young child with Mary his mother, and fell down, and worshipped him: and when they had opened their treasures, they presented unto him gifts; gold, and frankincense, and myrrh.",
+              "translation": "KJV"
+            }
+          ]
+        }
+      ],
+      "arrangements": [
+        {
+          "name": "Main",
+          "groups": [
+            "Blank",
+            "Luke 1:30-38",
+            "Title",
+            "Slide 1",
+            "Title",
+            "Slide 2",
+            "Title",
+            "Luke 1:31-35",
+            "Title",
+            "Slide 3",
+            "Acts 1:8",
+            "Title",
+            "Slide 4",
+            "Title",
+            "Slide 5",
+            "Title",
+            "Slide 6",
+            "Acts 2:38",
+            "Slide 7",
+            "Luke 1:38",
+            "Title",
+            "Matthew 2:1-2",
+            "Matthew 2:9-11",
+            "Title"
+          ]
+        },
+        {
+          "name": "S - THEMED NO TITLE",
+          "groups": [
+            "Luke 1:30-38"
+          ]
+        },
+        {
+          "name": "S - THEMED TITLE",
+          "groups": [
+            "Luke 1:31-35",
+            "Acts 1:8",
+            "Acts 2:38",
+            "Luke 1:38",
+            "Matthew 2:1-2",
+            "Matthew 2:9-11"
+          ]
+        }
+      ]
+    }
+  ],
+  "playlist": {
+    "name": "Christmas for Christ Sunday",
+    "template": "01 Sunday Standard",
+    "slots": [
+      {
+        "slot": "Pre Service",
+        "doc": "Service Elements/_PREPOST-BRAND",
+        "arrangement": null
+      },
+      {
+        "slot": "Opener",
+        "doc": "Global Songs/Heaven - UPCI Music",
+        "arrangement": "v1 - UPCI Music"
+      },
+      {
+        "slot": "Preliminaries",
+        "doc": "Service Elements/_PRELIM-BRAND",
+        "arrangement": null
+      },
+      {
+        "slot": "Worship",
+        "doc": "Global Songs/Ask Me Why - Michael Bethany",
+        "arrangement": "v1 - Original Recording"
+      },
+      {
+        "slot": "Worship",
+        "doc": "Global Songs/I Know A Name - Elevation Worship",
+        "arrangement": "v1 - SO BE IT"
+      },
+      {
+        "slot": "Worship",
+        "doc": "Global Songs/What A God - SEU Worship",
+        "arrangement": "v1 - Full"
+      },
+      {
+        "slot": "Sermon",
+        "doc": "Service Elements/_SERMON - SUNDAY",
+        "arrangement": "Main"
+      },
+      {
+        "slot": "Sermon",
+        "doc": "Utility/CFC",
+        "arrangement": null
+      },
+      {
+        "slot": "Post Service",
+        "doc": "Service Elements/_PREPOST-BRAND",
+        "arrangement": null
+      }
+    ]
+  }
+}
