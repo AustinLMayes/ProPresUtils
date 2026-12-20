@@ -1,0 +1,21 @@
+#!/usr/bin/env ruby
+require 'json'
+require_relative '../propres'
+
+USAGE = "usage: bin/propres status | close | open | cycle COMMAND [ARGS...]"
+
+app = Propres::App.new
+begin
+  case ARGV[0]
+  when "status" then puts JSON.generate(app.status)
+  when "close" then puts app.close
+  when "open" then puts app.open
+  when "cycle"
+    abort USAGE if ARGV.size < 2
+    puts app.cycle(ARGV.drop(1))
+  else abort USAGE
+  end
+rescue Propres::Failed => e
+  warn e.message
+  exit e.code
+end

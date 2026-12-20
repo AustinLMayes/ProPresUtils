@@ -98,6 +98,26 @@ class ProStoreTest < Minitest::Test
     assert_equal "01 Sunday Standard", templates
   end
 
+  def sync
+    out, err, status = pro_store("sync")
+    assert status.success?, err
+    JSON.parse(out)
+  end
+
+  def test_sync_lists_unshared_rows_and_who_wrote_them
+    build(pending: "edited in the app")
+    assert_equal [{"kind" => "Presentation", "path" => "Songs/A", "ours" => false}], sync["pending"]
+  end
+
+  def test_sync_is_clear_until_a_write_then_marks_it_ours
+    build
+    assert_equal({"updated_at_ms" => 0, "pending" => []}, sync)
+    assert write_templates("first")[2].success?
+    state = sync
+    assert_equal [{"kind" => "PlaylistTemplates", "path" => nil, "ours" => true}], state["pending"]
+    assert_operator state["updated_at_ms"], :>, 0
+  end
+
   def test_own_unsynced_writes_dont_block_the_next
     build
     assert write_templates("first")[2].success?

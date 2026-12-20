@@ -334,6 +334,12 @@ def cmd_history(db, args):
     print(json.dumps({"path": args.path, "value": to_json(doc.get_deep_value()["root"])}))
 
 
+def cmd_sync(db, args):
+    (updated_at_ms,) = db.execute("select coalesce(max(updated_at_ms), 0) from workspace_streams").fetchone()
+    rows = [{"kind": kind, "path": path, "ours": ours} for kind, path, ours in pending(db)]
+    print(json.dumps({"updated_at_ms": updated_at_ms, "pending": rows}))
+
+
 def cmd_backup(db, args):
     for _, path, snapshot in rows(db, args.kind, args.prefix):
         out = os.path.join(args.dir, (path or args.kind) + ".loro")
@@ -382,6 +388,7 @@ def main():
     p = sub.add_parser("history", help="list a document's edits, or print it as it was at a unix time")
     p.add_argument("path")
     p.add_argument("--at", type=int)
+    sub.add_parser("sync", help="print rows with edits not shared yet, and when the store last changed")
     p = sub.add_parser("backup", help="save raw snapshots to DIR/<path>.loro, or DIR/<kind>.loro for a kind with one row")
     p.add_argument("prefix", nargs="?")
     p.add_argument("dir")
@@ -389,7 +396,7 @@ def main():
     p.add_argument("files", nargs="+")
     args = parser.parse_args()
     db = sqlite3.connect(db_path(), timeout=10)
-    {"read": cmd_read, "write": cmd_write, "history": cmd_history, "backup": cmd_backup,
+    {"read": cmd_read, "write": cmd_write, "history": cmd_history, "sync": cmd_sync, "backup": cmd_backup,
      "restore": cmd_restore}[args.cmd](db, args)
 
 
