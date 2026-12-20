@@ -13,7 +13,8 @@ python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 Keep `loro` pinned to the version ProPresenter bundles (`loro-ffi` in `ProCore.framework`).
-Quit ProPresenter before running anything that writes.
+Quit ProPresenter before running anything that writes. Writes also refuse while any shared row holds app edits it
+hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_store`'s own unsynced writes don't count.
 
 ## Scripts
 `LIBRARY` is optional everywhere, e.g. `"Global Songs"`; without it every library is processed.
@@ -44,6 +45,8 @@ and `sources.json`, which points at that week's PCO plan and Dropbox notes.
 ```
 .venv/bin/python pro_store.py backup "Global Songs/Joy - Chandler Moore" ~/pp-backups   # or a whole library
 .venv/bin/python pro_store.py restore ~/pp-backups/"Global Songs/Joy - Chandler Moore.loro"
+.venv/bin/python pro_store.py --kind PlaylistTemplates backup ~/pp-backups                   # one-row kinds save as <kind>.loro
+.venv/bin/python pro_store.py --kind PlaylistTemplates restore ~/pp-backups/PlaylistTemplates.loro
 ```
 Restore writes the old state as new edits, so ProPresenter and cloud sync treat it like any other change.
 

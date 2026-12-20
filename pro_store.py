@@ -24,6 +24,7 @@ from loro import ID, ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroTree, Ve
 WORKSPACES = os.path.expanduser("~/Library/Application Support/RenewedVision/ProPresenter/Workspaces")
 UUID_KEY = re.compile(r"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$", re.I)
 CONTAINERS = {"Map": LoroMap, "MovableList": LoroMovableList, "Tree": LoroTree}
+WRITER = "pro_store"
 
 
 def db_path():
@@ -36,11 +37,25 @@ def db_path():
     return os.path.join(root, "DocumentStore", "workspace-v1.sqlite3")
 
 
-def ensure_app_closed():
-    if os.environ.get("PROPRES_DB"):
-        return
-    if subprocess.run(["pgrep", "-f", "ProPresenter.app/Contents/MacOS/"], capture_output=True).returncode == 0:
+def ensure_writable(db):
+    if not os.environ.get("PROPRES_DB") and \
+            subprocess.run(["pgrep", "-f", "ProPresenter.app/Contents/MacOS/"], capture_output=True).returncode == 0:
         sys.exit("ProPresenter is running, quit it first")
+    unsynced = [f"{kind} {path or ''}".rstrip() for kind, path, ours in pending(db) if not ours]
+    if unsynced:
+        sys.exit("not synced yet, open ProPresenter and let it finish: " + ", ".join(unsynced))
+
+
+def pending(db):
+    for kind, path, snapshot, shared in db.execute(
+        "select kind, core_path, snapshot, last_shared_version_vector from workspace_streams"
+        " where last_shared_version_vector is not null and version_vector != last_shared_version_vector"
+    ):
+        shared = VersionVector.decode(shared)
+        doc = load(snapshot)
+        unshared = [c for c in changes(doc) if not shared.includes_id(ID(c.id.peer, c.id.counter + c.len - 1))]
+        if unshared:
+            yield kind, path, all(c.message == WRITER for c in unshared)
 
 
 def to_json(v):
@@ -80,7 +95,7 @@ def rows(db, kind, prefix=None):
 
 def document(db, kind, path):
     row = db.execute(
-        "select document_id, snapshot from workspace_streams where kind = ? and scope = 0 and core_path = ?",
+        "select document_id, snapshot from workspace_streams where kind = ? and scope = 0 and core_path is ?",
         (kind, path),
     ).fetchone()
     if row is None:
@@ -285,7 +300,7 @@ def cmd_read(db, args):
 
 
 def cmd_write(db, args):
-    ensure_app_closed()
+    ensure_writable(db)
     patcher = Patcher(Schema(db, args.kind))
     with db:
         for line in sys.stdin:
@@ -296,7 +311,7 @@ def cmd_write(db, args):
             doc = load(row[1])
             before = doc.oplog_vv
             patcher.map(doc.get_map("root"), from_json(req["value"]), "root")
-            doc.commit()
+            doc.commit_with(commit_msg=WRITER)
             changed = doc.oplog_vv != before
             if changed:
                 save(db, row[0], doc)
@@ -321,34 +336,39 @@ def cmd_history(db, args):
 
 def cmd_backup(db, args):
     for _, path, snapshot in rows(db, args.kind, args.prefix):
-        out = os.path.join(args.dir, path + ".loro")
+        out = os.path.join(args.dir, (path or args.kind) + ".loro")
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, "wb") as f:
             f.write(snapshot)
         print(out)
 
 
+def backed_up_row(db, kind, backup, file):
+    uuid = backup.get_deep_value()["root"].get("uuid")
+    if uuid is None:
+        return document(db, kind, None)
+    document_id = bytes.fromhex(uuid.replace("-", ""))
+    row = db.execute("select snapshot from workspace_streams where document_id = ? and scope = 0", (document_id,)).fetchone()
+    if row is None:
+        sys.exit(f"{file}: document {uuid} no longer exists in the workspace")
+    return document_id, row[0]
+
+
 def cmd_restore(db, args):
-    ensure_app_closed()
+    ensure_writable(db)
     patcher = Patcher(Schema(db, args.kind))
     with db:
         for file in args.files:
             with open(file, "rb") as f:
                 backup = load(f.read())
-            uuid = backup.get_deep_value()["root"]["uuid"]
-            row = db.execute(
-                "select snapshot from workspace_streams where document_id = ? and scope = 0",
-                (bytes.fromhex(uuid.replace("-", "")),),
-            ).fetchone()
-            if row is None:
-                sys.exit(f"{file}: document {uuid} no longer exists in the workspace")
-            doc = load(row[0])
+            document_id, snapshot = backed_up_row(db, args.kind, backup, file)
+            doc = load(snapshot)
             if doc.frontiers_to_vv(backup.oplog_frontiers) is not None:
                 doc.revert_to(backup.oplog_frontiers)
             else:
                 patcher.map(doc.get_map("root"), backup.get_deep_value()["root"], "root")
-            doc.commit()
-            save(db, bytes.fromhex(uuid.replace("-", "")), doc)
+            doc.commit_with(commit_msg=WRITER)
+            save(db, document_id, doc)
             print(f"restored {file}")
 
 
@@ -362,8 +382,8 @@ def main():
     p = sub.add_parser("history", help="list a document's edits, or print it as it was at a unix time")
     p.add_argument("path")
     p.add_argument("--at", type=int)
-    p = sub.add_parser("backup", help="save raw snapshots to DIR/<path>.loro")
-    p.add_argument("prefix")
+    p = sub.add_parser("backup", help="save raw snapshots to DIR/<path>.loro, or DIR/<kind>.loro for a kind with one row")
+    p.add_argument("prefix", nargs="?")
     p.add_argument("dir")
     p = sub.add_parser("restore", help="bring documents back to the state in .loro backups")
     p.add_argument("files", nargs="+")
