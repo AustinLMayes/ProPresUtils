@@ -39,6 +39,20 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   text. `open` launches it and waits until nothing is pending and the store has stopped changing. `cycle` opens to sync
   down, closes, runs `COMMAND`, then reopens to sync it up. Needs Accessibility access for System Events
 
+- `bin/notes-text FILE` - Sermon notes as plain text. `.docx` through `textutil`, `.pdf` through PDFKit, `.pages` by
+  exporting through Pages
+
+- `bin/scripture REFERENCE [--translation T] [--quote TEXT]` - Verse text as JSON, one entry per verse. Tries the
+  installed `.rvbible`s, then bible-api.com (public domain only: KJV ASV WEB BBE YLT DARBY), then `--quote` as the notes'
+  own text. With `--quote` it says whether the quote is the `full` verse, a `partial` of it, or `none`.
+  `--match TEXT` scores every translation it can reach against the wording instead. `PROPRES_BIBLES` overrides the
+  folder it looks in
+
+- `bin/asset import [--workspace DIR] FILE...` - Copy files into the workspace's `Media/Assets`, reusing an asset with
+  the same content and naming a clash `-1`, `-2` like the app. Prints each one's `Media/Assets` path, mean brightness and
+  the styling it calls for (`S - BLACK` on a bright background, `S - White` otherwise). `bin/asset brightness FILE...`
+  prints the last two without importing
+
 ## Tests
 ```
 for t in test/*_test.rb; do ruby $t; done

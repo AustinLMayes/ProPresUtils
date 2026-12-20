@@ -1,0 +1,30 @@
+#!/usr/bin/env ruby
+require 'json'
+require 'optparse'
+require_relative '../asset'
+require_relative '../pro_store'
+
+USAGE = "usage: bin/asset import [--workspace DIR] FILE... | bin/asset brightness FILE..."
+
+def shade(file)
+  brightness = Asset.brightness(file)
+  {"brightness" => brightness, "styling" => Asset.styling(brightness)}
+end
+
+verb = ARGV.shift
+workspace = nil
+OptionParser.new { |opts| opts.on("--workspace DIR") { |dir| workspace = dir } }.parse!
+abort USAGE if ARGV.empty?
+
+begin
+  case verb
+  when "import"
+    library = Asset::Library.new(workspace || ProStore.workspace_root)
+    puts JSON.pretty_generate(ARGV.map { |file| {"file" => file}.merge(library.import(file), shade(file)) })
+  when "brightness"
+    puts JSON.pretty_generate(ARGV.map { |file| {"file" => file}.merge(shade(file)) })
+  else abort USAGE
+  end
+rescue Asset::Failed, SystemCallError => e
+  abort e.message
+end

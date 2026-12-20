@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+require_relative '../notes_text'
+
+path = ARGV[0] or abort "usage: bin/notes-text FILE.pages|FILE.docx|FILE.pdf"
+begin
+  print NotesText.text(path)
+rescue NotesText::Failed => e
+  abort e.message
+end

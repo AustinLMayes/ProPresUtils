@@ -394,7 +394,11 @@ def main():
     p.add_argument("dir")
     p = sub.add_parser("restore", help="bring documents back to the state in .loro backups")
     p.add_argument("files", nargs="+")
+    sub.add_parser("root", help="print the workspace folder the store belongs to")
     args = parser.parse_args()
+    if args.cmd == "root":
+        print(os.path.dirname(os.path.dirname(db_path())))
+        return
     db = sqlite3.connect(db_path(), timeout=10)
     {"read": cmd_read, "write": cmd_write, "history": cmd_history, "sync": cmd_sync, "backup": cmd_backup,
      "restore": cmd_restore}[args.cmd](db, args)

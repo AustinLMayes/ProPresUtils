@@ -34,6 +34,12 @@ module ProStore
     JSON.parse(out)
   end
 
+  def workspace_root
+    out, status = Open3.capture2(PYTHON, BRIDGE, "root")
+    raise "pro_store.py root failed" unless status.success?
+    out.strip
+  end
+
   def changes(path)
     history(path).each_line.map { |line| JSON.parse(line) }
   end

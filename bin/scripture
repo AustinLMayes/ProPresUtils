@@ -1,0 +1,24 @@
+#!/usr/bin/env ruby
+require 'json'
+require 'optparse'
+require_relative '../scripture'
+
+USAGE = "usage: bin/scripture REFERENCE [--translation T] [--quote TEXT] | bin/scripture REFERENCE --match TEXT"
+
+options = {translation: "KJV"}
+OptionParser.new do |opts|
+  opts.banner = USAGE
+  opts.on("--translation T") { |t| options[:translation] = t }
+  opts.on("--quote TEXT") { |text| options[:quote] = text }
+  opts.on("--match TEXT") { |text| options[:match] = text }
+end.parse!
+reference = ARGV.join(" ")
+abort USAGE if reference.empty?
+
+bible = Scripture::Bible.new
+begin
+  res = options[:match] ? bible.match(reference, options[:match]) : bible.lookup(reference, **options.slice(:translation, :quote))
+  puts JSON.pretty_generate(res)
+rescue Scripture::Failed => e
+  abort e.message
+end
