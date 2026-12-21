@@ -17,20 +17,37 @@ module PresentationBuild
 
   def write(spec, spec_dir)
     workspace = ProStore.workspace_root
-    stamps = StateFile.new(workspace, "stamps", "PROPRES_STAMPS")
-    current = spec["docs"].to_h { |doc| [doc["path"], presentation(doc["path"])] }
+    stamps = stamps(workspace)
+    current = current(spec)
     current.each { |path, pres| check(path, pres, stamps[path], spec["stamp"]["plan_id"]) }
+    built, media = built(spec, spec_dir, current, workspace)
+    {"docs" => save(built, spec["stamp"], stamps), "imported" => media.imported}
+  end
+
+  def stamps(workspace)
+    StateFile.new(workspace, "stamps", "PROPRES_STAMPS")
+  end
+
+  def current(spec)
+    spec["docs"].to_h { |doc| [doc["path"], presentation(doc["path"])] }
+  end
+
+  def built(spec, spec_dir, current, workspace, dry: false)
     themes = themes()
-    media = Media.new(workspace, spec_dir, [*current.values, *themes.values])
-    built = spec["docs"].map { |doc| [doc["path"], build(doc, current[doc["path"]], themes, media)] }
+    media = Media.new(workspace, spec_dir, [*current.values, *themes.values], dry: dry)
+    [spec["docs"].to_h { |doc| [doc["path"], build(doc, current[doc["path"]], themes, media)] }, media]
+  end
+
+  def save(built, stamp, stamps, kept = {})
     results = {}
     ProStore.write(built) { |path, changed| results[path] = changed }
     out = built.map do |path, _|
-      stamps[path] = spec["stamp"].merge("doc_hash" => doc_hash(path, presentation(path)))
+      stamps[path] = stamp.merge("doc_hash" => doc_hash(path, presentation(path)))
+      stamps[path]["kept"] = kept[path] unless kept[path].to_a.empty?
       {"path" => path, "changed" => results[path], "stamp" => stamps[path]}
     end
     stamps.save
-    {"docs" => out, "imported" => media.imported}
+    out
   end
 
   def presentation(path)
@@ -40,6 +57,7 @@ module PresentationBuild
 
   def check(path, pres, stamp, plan_id)
     return unless stamp && stamp["plan_id"] == plan_id
+    raise Changed, "#{path} keeps hand edits merged for plan #{plan_id}, merge it instead" if stamp["kept"]
     return if stamp["doc_hash"] == doc_hash(path, pres)
     raise Changed, "#{path} changed since it was built for plan #{plan_id}, merge it instead"
   end
@@ -154,16 +172,18 @@ module PresentationBuild
   class Media
     attr_reader :imported
 
-    def initialize(workspace, spec_dir, docs)
-      @workspace, @spec_dir, @imported = workspace, spec_dir, []
+    def initialize(workspace, spec_dir, docs, dry: false)
+      @workspace, @spec_dir, @dry, @imported = workspace, spec_dir, dry, []
       @library = Asset::Library.new(workspace)
-      @ids = {}
+      @ids, @sources = {}, {}
       docs.each { |doc| index(doc) }
     end
 
     def import(file)
-      entry = @library.import(File.expand_path(file, @spec_dir))
+      source = File.expand_path(file, @spec_dir)
+      entry = @dry ? @library.target(source) : @library.import(source)
       @imported << entry["path"] if entry["imported"]
+      @sources[entry["path"]] = source
       entry["path"]
     end
 
@@ -177,7 +197,7 @@ module PresentationBuild
     end
 
     def size(path)
-      Asset.size(File.join(@workspace, path))
+      Asset.size(@sources[path] || File.join(@workspace, path))
     end
 
     private

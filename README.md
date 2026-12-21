@@ -60,6 +60,13 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   `~/.local/state/propresutils/stamps.json` (`PROPRES_STAMPS` overrides): rebuilding for the same plan after the doc
   was edited exits 3 instead of overwriting it, a new plan overwrites last week's
 
+- `bin/presentation diff SPEC.json` / `merge SPEC.json ANSWERS.json` - For a doc that exit 3 refused. `diff` builds the
+  spec in memory (nothing written or imported) and lists every group and arrangement as `same`, `differs`, `doc-only`
+  or `spec-only`, with both sides' outline lines; repeated names are numbered (`(unnamed) #2`). `merge` takes that
+  diff back with `"take": "doc"` or `"spec"` on every item that isn't `same`, refuses if the doc changed since the
+  diff, and writes the doc's side or the spec's per item. Kept items go in the stamp, so a later `write` for the same
+  plan exits 3 again rather than dropping them
+
 - `bin/theme set NAME --with-title FILE --without-title FILE [--theme PATH] [--service-at TIME]` - Make or retarget
   the scripture theme pair `NAME TITLE` / `NAME NO TITLE` (in `02 GPC Standard/Theme` unless `--theme`). Each slide is
   a copy of `S - BLACK` (bright with-title art) or `S - White` (otherwise) with its Blank as the background, so it's a

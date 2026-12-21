@@ -15,12 +15,16 @@ module Asset
     end
 
     def import(file)
+      entry = target(file)
+      FileUtils.cp(file, File.join(@dir, File.basename(entry["path"]))) if entry["imported"]
+      entry
+    end
+
+    def target(file)
       size, digest = File.size(file), Digest::SHA256.file(file)
       existing = Dir.children(@dir).sort.find { |name| same?(File.join(@dir, name), size, digest) }
       return entry(existing, false) if existing
-      name = free_name(File.basename(file))
-      FileUtils.cp(file, File.join(@dir, name))
-      entry(name, true)
+      entry(free_name(File.basename(file)), true)
     end
 
     private

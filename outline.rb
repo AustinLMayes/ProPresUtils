@@ -18,9 +18,13 @@ module Outline
   def doc(path, pres)
     nodes = ProStore.groups(pres)
     names = nodes.to_h { |n| [ProStore.group_uuid(n), ProStore.group_name(n)] }
-    groups = nodes.map { |n| [ProStore.group_name(n), nil, ProStore.cue_ids(n).map { |id| cue(pres["cues"][id]) }] }
+    groups = nodes.map { |n| [ProStore.group_name(n), nil, cues(pres, n)] }
     arrangements = pres["arrangements"].map { |a| [a["name"], a["group_identifiers_v2"].map { |id| names[id] || "?" }] }
     render(path, groups, arrangements, [])
+  end
+
+  def cues(pres, node)
+    ProStore.cue_ids(node).map { |id| cue(pres["cues"][id]) }
   end
 
   def render(path, groups, arrangements, mentioned)

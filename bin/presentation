@@ -1,18 +1,29 @@
 #!/usr/bin/env ruby
 require 'json'
 require_relative '../build_spec'
-require_relative '../presentation_build'
+require_relative '../presentation_merge'
 
-USAGE = "usage: bin/presentation write SPEC.json (exit 3: a doc changed since it was built for this plan)"
+USAGE = <<~TXT
+  usage: bin/presentation write SPEC.json (exit 3: a doc changed since it was built for this plan)
+         bin/presentation diff SPEC.json
+         bin/presentation merge SPEC.json ANSWERS.json (the diff, with take: doc|spec on every item that isn't same)
+TXT
 
-abort USAGE unless ARGV.size == 2 && ARGV[0] == "write"
+verb, file, answers = ARGV
+abort USAGE unless %w[write diff].include?(verb) && ARGV.size == 2 || verb == "merge" && ARGV.size == 3
 
-spec = JSON.parse(File.read(ARGV[1]))
+spec = JSON.parse(File.read(file))
 errors = BuildSpec.errors(spec)
 abort errors.join("\n") unless errors.empty?
+spec_dir = File.dirname(File.expand_path(file))
 
 begin
-  puts JSON.pretty_generate(PresentationBuild.write(spec, File.dirname(File.expand_path(ARGV[1]))))
+  result = case verb
+           when "write" then PresentationBuild.write(spec, spec_dir)
+           when "diff" then PresentationMerge.diff(spec, spec_dir)
+           else PresentationMerge.merge(spec, spec_dir, JSON.parse(File.read(answers)))
+           end
+  puts JSON.pretty_generate(result)
 rescue PresentationBuild::Changed => e
   warn e.message
   exit 3
