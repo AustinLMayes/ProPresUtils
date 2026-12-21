@@ -4,11 +4,24 @@ require 'optparse'
 require_relative '../build_spec'
 require_relative '../playlist_build'
 
-USAGE = "usage: bin/playlist write SPEC.json | bin/playlist arrangements LIBRARY/NAME [--pco NAME]"
+USAGE = "usage: bin/playlist write SPEC.json | bin/playlist arrangements LIBRARY/NAME [--pco NAME] | " \
+        "bin/playlist song TITLE [--pco NAME] [--library LIBRARY]"
+
+def arrangements(doc, pco)
+  arrangements = PlaylistBuild.arrangements_of(doc) or abort "no presentation at #{doc}"
+  names = arrangements.map { |arr| arr["name"] }
+  out = {"doc" => doc, "arrangements" => names}
+  out.merge!("pco" => pco, "resolved" => PlaylistBuild.resolve_arrangement(pco, names)) if pco
+  out
+end
 
 verb = ARGV.shift
 pco = nil
-OptionParser.new { |opts| opts.on("--pco NAME") { |name| pco = name } }.parse!
+library = "Global Songs"
+OptionParser.new do |opts|
+  opts.on("--pco NAME") { |name| pco = name }
+  opts.on("--library LIBRARY") { |name| library = name }
+end.parse!
 abort USAGE unless ARGV.size == 1
 
 begin
@@ -20,10 +33,11 @@ begin
     abort "#{ARGV[0]} has no playlist" unless spec["playlist"]
     puts JSON.pretty_generate(PlaylistBuild.write(spec["playlist"]))
   when "arrangements"
-    arrangements = PlaylistBuild.arrangements_of(ARGV[0]) or abort "no presentation at #{ARGV[0]}"
-    names = arrangements.map { |arr| arr["name"] }
-    out = {"doc" => ARGV[0], "arrangements" => names}
-    out.merge!("pco" => pco, "resolved" => PlaylistBuild.resolve_arrangement(pco, names)) if pco
+    puts JSON.pretty_generate(arrangements(ARGV[0], pco))
+  when "song"
+    docs = PlaylistBuild.songs(ARGV[0], library)
+    out = {"title" => ARGV[0], "docs" => docs}
+    out.merge!(arrangements(docs.first, pco)) if docs.one?
     puts JSON.pretty_generate(out)
   else abort USAGE
   end

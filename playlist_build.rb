@@ -25,6 +25,26 @@ module PlaylistBuild
     nil
   end
 
+  def songs(title, library)
+    paths = []
+    ProStore.each_presentation(library) { |path, _| paths << path }
+    [false, true].each do |loose|
+      docs = paths.select { |path| stems(path).any? { |stem| song_key(stem, loose) == song_key(title, loose) } }
+      return docs.sort unless docs.empty?
+    end
+    []
+  end
+
+  def stems(path)
+    parts = File.basename(path).split(" - ")
+    (1..parts.size).map { |n| parts.first(n).join(" - ") }
+  end
+
+  def song_key(name, loose = false)
+    name = name.gsub(/\([^)]*\)/, "") if loose
+    name.unicode_normalize(:nfkd).downcase.gsub(/[^a-z0-9 ]/, "").squeeze(" ").strip
+  end
+
   def resolve_arrangement(pco, names)
     return nil if pco.nil?
     return pco if names.include?(pco)

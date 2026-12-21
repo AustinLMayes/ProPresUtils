@@ -229,6 +229,48 @@ class PlaylistTest < Minitest::Test
     assert_match(/Nope/, err)
   end
 
+  def test_song_finds_the_doc_by_pco_title_and_resolves_the_arrangement
+    @arrangements["Global Songs/Heaven Came Down - Hymn"] = [{"uuid" => "B1", "name" => "v1 - Hymn"}]
+    @arrangements["Global Songs/Firm Foundation (He Won’t) - Cody Carnes"] = [{"uuid" => "C1", "name" => "v1 - Live"}]
+    build_store
+
+    out, err, status = playlist("song", "Ask Me Why", "--pco", "v1 - Overflow (Live)")
+    assert status.success?, err
+    assert_equal({"title" => "Ask Me Why", "docs" => ["Global Songs/Ask Me Why - Michael Bethany"],
+                  "doc" => "Global Songs/Ask Me Why - Michael Bethany",
+                  "arrangements" => ["v1 - Original Recording", "v1.1 - No Reprise"],
+                  "pco" => "v1 - Overflow (Live)", "resolved" => "v1 - Original Recording"}, JSON.parse(out))
+
+    out, = playlist("song", "Heaven")
+    assert_equal ["Global Songs/Heaven - UPCI Music"], JSON.parse(out)["docs"]
+    out, = playlist("song", "Firm Foundation (He Wont)")
+    assert_equal ["Global Songs/Firm Foundation (He Won’t) - Cody Carnes"], JSON.parse(out)["docs"]
+  end
+
+  def test_song_drops_parentheticals_only_when_nothing_matches_exactly
+    @arrangements["Global Songs/More Than Able - Elevation Worship"] = [{"uuid" => "D1", "name" => "v1 - Live"}]
+    @arrangements["Global Songs/Heaven (Reprise) - UPCI Music"] = [{"uuid" => "D2", "name" => "v1 - Reprise"}]
+    build_store
+
+    out, = playlist("song", "More Than Able (Live)")
+    assert_equal ["Global Songs/More Than Able - Elevation Worship"], JSON.parse(out)["docs"]
+    out, = playlist("song", "Heaven")
+    assert_equal ["Global Songs/Heaven - UPCI Music"], JSON.parse(out)["docs"]
+  end
+
+  def test_song_lists_every_candidate_and_picks_none_when_it_isnt_one
+    @arrangements["Global Songs/Heaven - Live"] = [{"uuid" => "B2", "name" => "v1 - Live"}]
+    build_store
+
+    out, err, status = playlist("song", "heaven", "--pco", "v1")
+    assert status.success?, err
+    assert_equal({"title" => "heaven", "docs" => ["Global Songs/Heaven - Live", "Global Songs/Heaven - UPCI Music"]},
+                 JSON.parse(out))
+
+    out, = playlist("song", "Not A Song We Have")
+    assert_equal({"title" => "Not A Song We Have", "docs" => []}, JSON.parse(out))
+  end
+
   def test_resolve_takes_the_one_exact_token
     names = ["v1 - Full", "v1.1 - Extended", "v2 - Acoustic", "v3 - Live", "v3 - Short", "Main"]
 
