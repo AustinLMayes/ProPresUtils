@@ -1,5 +1,5 @@
 require 'common'
-require_relative 'pro_store'
+require_relative 'song_import'
 
 IN_DIR = ARGV[0]
 LIBRARY = ARGV[1]
@@ -15,33 +15,13 @@ Dir.chdir IN_DIR do
   end
 end
 
-def build_arrangements(pres, lines)
-  existing = pres["arrangements"].to_h { |a| [a["name"], a["uuid"]] }
-  groups = ProStore.groups(pres)
-  arrangements = []
-  lines.each do |line|
-    if line.start_with? "Arrangement:"
-      name = line.match(/Arrangement:\s*"(.*)"/)[1]
-      arrangements << {"uuid" => existing[name] || ProStore.new_uuid, "name" => name, "group_identifiers_v2" => []}
-    elsif line.length > 0 && arrangements.any?
-      group = groups.find { |g| ProStore.group_name(g) == line }
-      if group
-        arrangements.last["group_identifiers_v2"] << ProStore.group_uuid(group)
-      else
-        warning " - No cue group named '#{line}' found, skipping"
-      end
-    end
-  end
-  arrangements
-end
-
 updated = {}
 ProStore.each_presentation(LIBRARY) do |path, pres|
   name = File.basename(path)
   lines = arrangement_files.delete(name)
   next if lines.nil?
   info "Updating arrangement for presentation #{name}"
-  arrangements = build_arrangements(pres, lines)
+  arrangements = SongImport.arrangements(pres, lines)
   if arrangements == pres["arrangements"]
     info " - No changes needed"
     next

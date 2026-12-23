@@ -17,7 +17,7 @@ TXT
 
 verb, file, answers = ARGV
 if verb == "new" && file
-  ARGV.drop(1).each { |path| puts JSON.generate(ProStore.create(path)) }
+  ProStore.create(*ARGV.drop(1)).each { |doc| puts JSON.generate(doc) }
   exit
 end
 if verb == "delete" && file

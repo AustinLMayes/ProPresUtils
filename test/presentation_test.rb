@@ -53,6 +53,7 @@ class PresentationTest < Minitest::Test
       {kind: "Presentation", path: "Utility/Alpha", value: {name: ""}},
       {kind: "Presentation", path: "Utility/Song", value: sermon["value"], trees: %w[cue_group_placements]},
       {kind: "Presentation", path: "Utility/CFC", value: {name: ""}},
+      {kind: "Groups", value: {groups: ["Verse 1", "Chorus 1", "Spacer", "Visual"].map { |name| {uuid: "G-#{name}", name: name, color: {red: 0.5, green: 0.5, blue: 0.5, alpha: 1.0}} }}},
       {kind: "Stage", value: {layouts: [{uuid: "S1", name: "Current"}, {uuid: "S2", name: "Current-Next"}]}},
       {kind: "Macros", value: {macro_collections: [{uuid: "L", name: "LOOKS", macros: [{uuid: "M1", name: "LOOK - Lyrics", actions: [
         {ActionTypeData: {__tag: "stage", stage: {stage_screen_assignments: [{screen: {parameter_name: "CONF", parameter_uuid: "C1"}}]}}}]},
@@ -213,6 +214,48 @@ class PresentationTest < Minitest::Test
     pres = JSON.parse(pro_store("read", "Utility/Song"))["value"]
     pres["cues"][ProStore.cue_ids(ProStore.groups(pres).first).first]["actions"]
       .select { |action| action.dig("ActionTypeData", "__tag") == "media" }.map { |action| Outline.media_name(action) }
+  end
+
+  def test_import_songs_rebuilds_what_the_exporters_wrote
+    songs, arrangements, back = %w[songs arrangements back].map { |name| File.join(@dir, name).tap { |dir| Dir.mkdir(dir) } }
+    text = "Verse 1\nIt's a test\nsecond line\n\nnext slide\n\nChorus 7\nÉcho {one}"
+    order = "Arrangement: \"v1 - Test\"\nVisual\nChorus 7\nVerse 1\nSpacer\n"
+    File.write(File.join(songs, "New - Band.txt"), text)
+    File.write(File.join(songs, "Song.txt"), text)
+    File.write(File.join(songs, "Bad.txt"), "no section name\nhere")
+    File.write(File.join(arrangements, "New - Band.txt"), order)
+
+    out, err, status = Open3.capture3(env, File.join(ROOT, "bin/import-songs"), songs, arrangements, "Utility")
+    assert_equal 1, status.exitstatus
+    assert_includes out, "1 created, 1 already there"
+    assert_includes err, "Bad"
+
+    {"text_extractor.rb" => text, "arrangement_extractor.rb" => order}.each do |exporter, expected|
+      assert Open3.capture3(env, "ruby", File.join(ROOT, exporter), back, "Utility/New - Band")[2].success?
+      assert_equal expected, File.read(File.join(back, "New - Band.txt"))
+    end
+  end
+
+  def test_check_songs_fixes_look_alike_letters_and_hidden_characters
+    songs = File.join(@dir, "songs").tap { |dir| Dir.mkdir(dir) }
+    File.write(File.join(songs, "Odd.txt"), "Verse 1\nMARK\ncaf\u00e9")
+    assert Open3.capture3(env, File.join(ROOT, "bin/import-songs"), songs, songs, "Utility")[2].success?
+    odd = JSON.parse(pro_store("read", "Utility/Odd"))
+    typed = odd["value"]["cues"].values.find { |c| ProStore.cue_text(c) }
+    PresentationBuild.retext(ProStore.slide(typed["actions"][0])["base_slide"]["elements"][0], "\u2060O'er fir\u0435\ncaf\u00e9")
+    assert Open3.capture3(env, TestStore::PYTHON, File.join(ROOT, "pro_store.py"), "write", stdin_data: JSON.generate(odd))[2].success?
+    assert Open3.capture3(env, "ruby", File.join(ROOT, "text_extractor.rb"), songs, "Utility/Odd")[2].success?
+    assert_equal "Verse 1\nO'er fire\ncaf\u00e9", File.read(File.join(songs, "Odd.txt"))
+    check = ->(*args) { Open3.capture3(env, File.join(ROOT, "bin/check-songs"), *args, "Utility/Odd") }
+
+    assert_includes check.call[0], "look-alike"
+    out, err, status = check.call("--fix")
+    assert status.success?, out + err
+    pres = JSON.parse(pro_store("read", "Utility/Odd"))["value"]
+    cue = pres["cues"].values.find { |c| ProStore.cue_text(c) }
+    assert_equal ["O'er fire", "caf\u00e9"], ProStore.cue_text(cue)
+    text = ProStore.slide(cue["actions"][0])["base_slide"]["elements"][0]["element"]["text"]
+    assert_equal [14], text["attributes"]["custom_attributes"].map { |attr| attr["range"]["end"] }.uniq
   end
 
   def test_stage_sets_the_confidence_layout_beside_a_macro

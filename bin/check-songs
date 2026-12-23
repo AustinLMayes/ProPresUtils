@@ -1,0 +1,10 @@
+#!/usr/bin/env ruby
+require_relative '../song_check'
+
+fix = ARGV.delete("--fix")
+abort "usage: bin/check-songs [--fix] LIBRARY[/NAME] (exit 1: something looks unfinished; --fix retypes look-alike letters and removes hidden characters)" unless ARGV.size == 1
+
+SongCheck.fix(ARGV[0]).each { |path| puts "fixed characters in #{path}" } if fix
+problems = SongCheck.run(ARGV[0])
+puts problems
+exit problems.empty?

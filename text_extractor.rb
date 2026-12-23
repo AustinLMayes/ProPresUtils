@@ -1,5 +1,6 @@
 require 'common'
 require_relative 'pro_store'
+require_relative 'text_clean'
 
 OUT_DIR = ARGV[0]
 LIBRARY = ARGV[1]
@@ -16,7 +17,7 @@ def extract(presentation)
     content.each do |plain|
       plain = plain.map do |line|
         # curly apostrophes to straight
-        line = line.gsub("’", "'")
+        line = TextClean.clean(line.gsub("’", "'"))
         # remove non ASCII characters (keep accented letters)
         line.encode("UTF-8", invalid: :replace, undef: :replace, replace: '')
       end
@@ -30,6 +31,7 @@ end
 ProStore.each_presentation(LIBRARY) do |path, pres|
   debug "Getting text from #{path}"
   lines = extract(pres)
+  next if lines.empty?
   out_path = File.join(OUT_DIR, File.basename(path) + ".txt")
   res = []
   lines.each_with_index do |line, index|

@@ -1,5 +1,6 @@
 require 'common'
 require_relative 'pro_store'
+require_relative 'text_clean'
 
 OUT_DIR = ARGV[0]
 LIBRARY = ARGV[1]
@@ -27,7 +28,7 @@ ProStore.each_presentation(LIBRARY) do |path, pres|
   lines = extract(pres)
   next if lines.empty?
   out_path = File.join(OUT_DIR, File.basename(path) + ".txt")
-  res = lines.join("\n")
+  res = TextClean.clean(lines.join("\n"))
   if File.exist?(out_path) && File.read(out_path) == res
     debug "No changes for #{out_path}, skipping"
     next

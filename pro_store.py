@@ -338,37 +338,36 @@ def cmd_write(db, args):
 
 def cmd_create(db, args):
     ensure_writable(db)
-    library, _, name = args.path.rpartition("/")
-    if db.execute("select 1 from workspace_streams where kind = 'Presentation' and core_path_key = ?",
-                  (args.path.lower(),)).fetchone():
-        sys.exit(f"{args.path} already exists")
     library_id, snapshot = document(db, "LibraryData", None)
     libraries = load(snapshot)
-    items, at = library_items(libraries, library), 0
-    entries = [i["url"]["RelativeFilePath"]["local"]["path"].lower() for i in items.get_deep_value()]
-    path = f"Libraries/{args.path}.pro"
-    while at < len(entries) and entries[at] < path.lower():
-        at += 1
-    url = {"platform": 1, "Storage": None, "RelativeFilePath": {"__tag": "local", "local": {"root": 10, "path": path}}}
-    Patcher(Schema(db, "LibraryData")).insert(
-        items, at, {"url": url}, f"{LIBRARIES}/[]/ChildType/libraryItems/items/[]")
-    libraries.commit_with(commit_msg=WRITER)
-
-    document_id = uuid.uuid4()
-    doc = LoroDoc()
-    doc.set_record_timestamp(True)
-    Patcher(Schema(db, "Presentation")).map(
-        doc.get_map("root"), {**BLANK_PRESENTATION, "uuid": str(document_id).upper()}, "root")
-    doc.commit_with(commit_msg=WRITER)
+    library_patcher, patcher = Patcher(Schema(db, "LibraryData")), Patcher(Schema(db, "Presentation"))
     with db:
-        db.execute(
-            "insert into workspace_streams (document_id, scope, location_type, kind, core_path, core_path_key, availability,"
-            " snapshot, version_vector, sha256, byte_count, updated_at_ms, last_shared_version_vector_absence_reason)"
-            " values (?, 0, 1, 'Presentation', ?, ?, 0, x'', x'', zeroblob(32), 0, 0, ?)",
-            (document_id.bytes, args.path, args.path.lower(), NEVER_SHARED))
-        save(db, document_id.bytes, doc)
+        for path in args.paths:
+            if db.execute("select 1 from workspace_streams where kind = 'Presentation' and core_path_key = ?",
+                          (path.lower(),)).fetchone():
+                sys.exit(f"{path} already exists")
+            items, at = library_items(libraries, path.rpartition("/")[0]), 0
+            entries = [i["url"]["RelativeFilePath"]["local"]["path"].lower() for i in items.get_deep_value()]
+            file = f"Libraries/{path}.pro"
+            while at < len(entries) and entries[at] < file.lower():
+                at += 1
+            url = {"platform": 1, "Storage": None, "RelativeFilePath": {"__tag": "local", "local": {"root": 10, "path": file}}}
+            library_patcher.insert(items, at, {"url": url}, f"{LIBRARIES}/[]/ChildType/libraryItems/items/[]")
+
+            document_id = uuid.uuid4()
+            doc = LoroDoc()
+            doc.set_record_timestamp(True)
+            patcher.map(doc.get_map("root"), {**BLANK_PRESENTATION, "uuid": str(document_id).upper()}, "root")
+            doc.commit_with(commit_msg=WRITER)
+            db.execute(
+                "insert into workspace_streams (document_id, scope, location_type, kind, core_path, core_path_key, availability,"
+                " snapshot, version_vector, sha256, byte_count, updated_at_ms, last_shared_version_vector_absence_reason)"
+                " values (?, 0, 1, 'Presentation', ?, ?, 0, x'', x'', zeroblob(32), 0, 0, ?)",
+                (document_id.bytes, path, path.lower(), NEVER_SHARED))
+            save(db, document_id.bytes, doc)
+            print(json.dumps({"path": path, "uuid": str(document_id).upper()}))
+        libraries.commit_with(commit_msg=WRITER)
         save(db, library_id, libraries)
-    print(json.dumps({"path": args.path, "uuid": str(document_id).upper()}))
 
 
 def cmd_delete(db, args):
@@ -464,8 +463,8 @@ def main():
     p = sub.add_parser("read", help="print each document as a JSON line")
     p.add_argument("prefix", nargs="?", help="library, e.g. 'Global Songs', or one document path")
     sub.add_parser("write", help="apply JSON lines {path, value} from stdin")
-    p = sub.add_parser("create", help="add an empty presentation to a library")
-    p.add_argument("path", help="LIBRARY/NAME")
+    p = sub.add_parser("create", help="add empty presentations to their library")
+    p.add_argument("paths", nargs="+", help="LIBRARY/NAME")
     p = sub.add_parser("delete", help="remove presentations from their library")
     p.add_argument("paths", nargs="+", help="LIBRARY/NAME")
     p = sub.add_parser("history", help="list a document's edits, or print it as it was at a unix time")

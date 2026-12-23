@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+require_relative '../song_import'
+
+USAGE = "usage: bin/import-songs TEXT_DIR ARRANGEMENT_DIR LIBRARY (makes the docs LIBRARY doesn't have; exit 1: a file couldn't be read)"
+abort USAGE unless ARGV.size == 3 && ARGV.first(2).all? { |dir| File.directory?(dir) }
+
+result = SongImport.run(*ARGV)
+puts "#{result["created"].size} created, #{result["kept"].size} already there (left alone)"
+abort "no group name at the top: #{result["unreadable"].join(", ")}" if result["unreadable"].any?

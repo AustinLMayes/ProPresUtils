@@ -21,6 +21,11 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
 
 - `arrangement_extractor.rb OUT_DIR [LIBRARY]` - Extract song arrangements from documents and save them to text files
 - `arrangement_importer.rb IN_DIR [LIBRARY]` - Import song arrangements from text files back into documents - useful for re-importing documents from text without losing arrangement data
+- `bin/import-songs TEXT_DIR ARRANGEMENT_DIR LIBRARY` - Make a document for each exported text file `LIBRARY` doesn't have,
+  with its arrangements. Existing documents are left alone; exit 1 if a file doesn't start with a section name
+- `bin/check-songs [--fix] LIBRARY[/NAME]` - List songs that look unfinished: no lyrics, unnamed sections, section names typed as
+  lyrics, hidden or look-alike characters, `TAG:` arrangements that don't play that section, two songs with the same lyrics.
+  `--fix` retypes look-alike letters and removes hidden characters
 - `presentation_cleaner.rb [LIBRARY]` - Standardize PropPresenter presentations by:
     - Setting the corrent name/author information in CCLI metadata based on document name
     - Applying cut transitions to non-empty slides

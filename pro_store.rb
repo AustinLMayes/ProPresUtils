@@ -34,10 +34,10 @@ module ProStore
     out.each_line { |line| res = JSON.parse(line); yield res["path"], res["changed"] if block_given? }
   end
 
-  def create(path)
-    out, status = Open3.capture2(PYTHON, BRIDGE, "create", path)
+  def create(*paths)
+    out, status = Open3.capture2(PYTHON, BRIDGE, "create", *paths)
     raise "pro_store.py create failed" unless status.success?
-    JSON.parse(out)
+    out.each_line.map { |line| JSON.parse(line) }
   end
 
   def delete(*paths)
@@ -178,7 +178,8 @@ module ProStore
     rtf = element.dig("element", "text", "rtf_data", "$bytes")
     return [] if rtf.nil?
     RubyRTF::Parser.new(unknown_control_warning_enabled: false).parse(decode_unicode(Base64.decode64(rtf)))
-      .sections.map { |s| s[:text].strip }.reject(&:empty?)
+      .sections.slice_after { |s| s[:modifiers][:newline] || s[:modifiers][:paragraph] }
+      .map { |line| line.map { |s| s[:text] }.join.strip }.reject(&:empty?)
   end
 
   def decode_unicode(rtf)

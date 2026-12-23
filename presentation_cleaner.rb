@@ -1,7 +1,6 @@
 require 'common'
 require_relative 'pro_store'
 
-LIBRARY = ARGV[0]
 CLEAR_VISUALS = true
 
 def fix_name(path, presentation)
@@ -110,22 +109,28 @@ def fix_transitions(presentation)
   end
 end
 
-updated = {}
-ProStore.each_presentation(LIBRARY) do |path, pres|
-  debug "Cleaning presentation #{path}"
-  original = ProStore.deep_copy(pres)
+def clean(path, pres)
   fix_name(path, pres)
   pres["selected_arrangement"] = nil
   add_visual(pres)
   add_spacer(pres)
   fix_transitions(pres)
-
-  if pres == original
-    debug " - No changes needed"
-  else
-    info " - Changes detected"
-    updated[path] = pres
-  end
 end
 
-ProStore.write(updated) { |path, changed| info "Saved #{path}" if changed }
+if $PROGRAM_NAME == __FILE__
+  updated = {}
+  ProStore.each_presentation(ARGV[0]) do |path, pres|
+    debug "Cleaning presentation #{path}"
+    original = ProStore.deep_copy(pres)
+    clean(path, pres)
+
+    if pres == original
+      debug " - No changes needed"
+    else
+      info " - Changes detected"
+      updated[path] = pres
+    end
+  end
+
+  ProStore.write(updated) { |path, changed| info "Saved #{path}" if changed }
+end

@@ -1,5 +1,6 @@
 require 'open3'
 require 'tmpdir'
+require_relative 'text_clean'
 
 module NotesText
   PAGES_EXPORT = <<~APPLESCRIPT
@@ -56,6 +57,6 @@ module NotesText
 
   def clean(raw)
     lines = raw.dup.force_encoding("UTF-8").scrub.gsub(/\r\n?|[  ]/, "\n").tr(" ", " ").lines
-    lines.map(&:rstrip).join("\n").strip + "\n"
+    TextClean.clean(lines.map(&:rstrip).join("\n")).strip + "\n"
   end
 end
