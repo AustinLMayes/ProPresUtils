@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 import urllib.parse
+import uuid
 from collections import defaultdict
 
 from loro import ID, ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroTree, VersionVector
@@ -27,6 +28,16 @@ CONTAINERS = {"Map": LoroMap, "MovableList": LoroMovableList, "Tree": LoroTree}
 WRITER = "pro_store"
 TEMPLATE_ITEM = "root/templates/[]/playlist_items/[]/ItemType"
 LIBRARY_ITEM = "root/playlists/<node>/meta/Kind/item/ItemType"
+LIBRARIES = "root/rootLibrary/ChildType/libraryChildren/libraries"
+NEVER_SHARED = 2
+BLANK_PRESENTATION = {
+    "name": "", "notes": "", "content_destination": 0, "value_array_migration_version": "1",
+    "SlideShow": {"__tag": None}, "selected_arrangement": None, "arrangements": [], "cues": {}, "cue_group_placements": [],
+    "timeline": {"duration": 300.0, "cues_v2": [], "loop": False, "timecode_enable": False, "timecode_offset": 0.0},
+    "ccli": {"artwork": None, "copyright_year": 0, "publisher": None, "song_number": 0, "artist_credits": None,
+             "author": None, "display": False, "song_title": None, "album": None},
+    "chord_chart": {"Storage": None, "platform": 1, "RelativeFilePath": None},
+}
 
 
 def db_path():
@@ -51,9 +62,10 @@ def ensure_writable(db):
 def pending(db):
     for kind, path, snapshot, shared in db.execute(
         "select kind, core_path, snapshot, last_shared_version_vector from workspace_streams"
-        " where last_shared_version_vector is not null and version_vector != last_shared_version_vector"
+        " where version_vector != last_shared_version_vector"
+        " or (last_shared_version_vector is null and scope = 0 and snapshot is not null)"
     ):
-        shared = VersionVector.decode(shared)
+        shared = VersionVector.decode(shared) if shared else VersionVector()
         doc = load(snapshot)
         unshared = [c for c in changes(doc) if not shared.includes_id(ID(c.id.peer, c.id.counter + c.len - 1))]
         if unshared:
@@ -82,6 +94,7 @@ def from_json(v):
 
 def load(snapshot):
     doc = LoroDoc()
+    doc.set_record_timestamp(True)
     doc.import_(snapshot)
     return doc
 
@@ -277,7 +290,7 @@ class Patcher:
     def tree(self, t, want, path):
         t.enable_fractional_index(0)
         key = lambda tid: f"{tid.counter}@{tid.peer}"
-        ids = {key(n): n for n in t.nodes()}
+        ids = {key(n): n for n in t.nodes() if not t.is_node_deleted(n)}
         kept = set()
 
         def place(parent, nodes):
@@ -295,7 +308,7 @@ class Patcher:
 
         place(None, want)
         for key, tid in ids.items():
-            if key not in kept and not t.is_node_deleted(tid):
+            if key not in kept:
                 t.delete(tid)
 
 
@@ -321,6 +334,50 @@ def cmd_write(db, args):
             if changed:
                 save(db, row[0], doc)
             print(json.dumps({"path": req["path"], "changed": changed}))
+
+
+def cmd_create(db, args):
+    ensure_writable(db)
+    library, _, name = args.path.rpartition("/")
+    if db.execute("select 1 from workspace_streams where kind = 'Presentation' and core_path_key = ?",
+                  (args.path.lower(),)).fetchone():
+        sys.exit(f"{args.path} already exists")
+    library_id, snapshot = document(db, "LibraryData", None)
+    libraries = load(snapshot)
+    items, at = library_items(libraries, library), 0
+    entries = [i["url"]["RelativeFilePath"]["local"]["path"].lower() for i in items.get_deep_value()]
+    path = f"Libraries/{args.path}.pro"
+    while at < len(entries) and entries[at] < path.lower():
+        at += 1
+    url = {"platform": 1, "Storage": None, "RelativeFilePath": {"__tag": "local", "local": {"root": 10, "path": path}}}
+    Patcher(Schema(db, "LibraryData")).insert(
+        items, at, {"url": url}, f"{LIBRARIES}/[]/ChildType/libraryItems/items/[]")
+    libraries.commit_with(commit_msg=WRITER)
+
+    document_id = uuid.uuid4()
+    doc = LoroDoc()
+    doc.set_record_timestamp(True)
+    Patcher(Schema(db, "Presentation")).map(
+        doc.get_map("root"), {**BLANK_PRESENTATION, "uuid": str(document_id).upper()}, "root")
+    doc.commit_with(commit_msg=WRITER)
+    with db:
+        db.execute(
+            "insert into workspace_streams (document_id, scope, location_type, kind, core_path, core_path_key, availability,"
+            " snapshot, version_vector, sha256, byte_count, updated_at_ms, last_shared_version_vector_absence_reason)"
+            " values (?, 0, 1, 'Presentation', ?, ?, 0, x'', x'', zeroblob(32), 0, 0, ?)",
+            (document_id.bytes, args.path, args.path.lower(), NEVER_SHARED))
+        save(db, document_id.bytes, doc)
+        save(db, library_id, libraries)
+    print(json.dumps({"path": args.path, "uuid": str(document_id).upper()}))
+
+
+def library_items(doc, name):
+    libraries = doc.get_by_str_path(LIBRARIES).container
+    for i in range(len(libraries)):
+        library = libraries.get(i).container
+        if library.get_deep_value()["url"]["RelativeFilePath"]["local"]["path"] == f"Libraries/{name}":
+            return library.get("ChildType").container.get("libraryItems").container.get("items").container
+    sys.exit(f"no library {name!r}")
 
 
 def cmd_history(db, args):
@@ -390,6 +447,8 @@ def main():
     p = sub.add_parser("read", help="print each document as a JSON line")
     p.add_argument("prefix", nargs="?", help="library, e.g. 'Global Songs', or one document path")
     sub.add_parser("write", help="apply JSON lines {path, value} from stdin")
+    p = sub.add_parser("create", help="add an empty presentation to a library")
+    p.add_argument("path", help="LIBRARY/NAME")
     p = sub.add_parser("history", help="list a document's edits, or print it as it was at a unix time")
     p.add_argument("path")
     p.add_argument("--at", type=int)
@@ -405,7 +464,7 @@ def main():
         print(os.path.dirname(os.path.dirname(db_path())))
         return
     db = sqlite3.connect(db_path(), timeout=10)
-    {"read": cmd_read, "write": cmd_write, "history": cmd_history, "sync": cmd_sync, "backup": cmd_backup,
+    {"read": cmd_read, "write": cmd_write, "create": cmd_create, "history": cmd_history, "sync": cmd_sync, "backup": cmd_backup,
      "restore": cmd_restore}[args.cmd](db, args)
 
 

@@ -4,12 +4,17 @@ require_relative '../build_spec'
 require_relative '../presentation_merge'
 
 USAGE = <<~TXT
-  usage: bin/presentation write SPEC.json (exit 3: a doc changed since it was built for this plan)
+  usage: bin/presentation new LIBRARY/NAME...
+         bin/presentation write SPEC.json (exit 3: a doc changed since it was built for this plan)
          bin/presentation diff SPEC.json
          bin/presentation merge SPEC.json ANSWERS.json (the diff, with take: doc|spec on every item that isn't same)
 TXT
 
 verb, file, answers = ARGV
+if verb == "new" && file
+  ARGV.drop(1).each { |path| puts JSON.generate(ProStore.create(path)) }
+  exit
+end
 abort USAGE unless %w[write diff].include?(verb) && ARGV.size == 2 || verb == "merge" && ARGV.size == 3
 
 spec = JSON.parse(File.read(file))

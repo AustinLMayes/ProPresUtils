@@ -7,13 +7,13 @@ module TestStore
     import json, sqlite3, sys, uuid
     from loro import ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroTree
 
-    PLAIN = {"color", "document_path"}
+    PLAIN = {"color", "document_path", "url"}
 
     def fill(m, value):
         for k, v in value.items():
             if isinstance(v, dict) and k not in PLAIN:
                 fill(m.insert_container(k, LoroMap()), v)
-            elif v == [] or k in ("templates", "playlist_items"):
+            elif v == [] or k in ("templates", "playlist_items", "libraries", "items"):
                 items = m.insert_container(k, LoroMovableList())
                 for i, item in enumerate(v):
                     fill(items.insert_container(i, LoroMap()), item)
@@ -28,7 +28,8 @@ module TestStore
 
     db = sqlite3.connect(sys.argv[1])
     db.execute("create table workspace_streams (document_id, scope, kind, core_path, snapshot, version_vector, sha256,"
-               " byte_count, updated_at_ms, last_shared_version_vector, last_shared_version_vector_absence_reason)")
+               " byte_count, updated_at_ms, last_shared_version_vector, last_shared_version_vector_absence_reason,"
+               " location_type, availability, core_path_key)")
     for row in json.loads(sys.argv[2]):
         doc = LoroDoc()
         root = doc.get_map("root")
@@ -38,12 +39,13 @@ module TestStore
                 tree.enable_fractional_index(0)
                 add_nodes(tree, None, v)
             else:
-                fill(root, {k: v}) if row["kind"].startswith("Playlist") else root.insert(k, v)
+                fill(root, {k: v}) if row["kind"].startswith(("Playlist", "Library")) else root.insert(k, v)
         doc.commit()
         snapshot = doc.export(ExportMode.Snapshot())
         vv = doc.oplog_vv.encode()
-        db.execute("insert into workspace_streams values (?, 0, ?, ?, ?, ?, ?, ?, 0, ?, null)",
-                   (uuid.uuid4().bytes, row["kind"], row.get("path"), snapshot, vv, b"", len(snapshot), vv))
+        db.execute("insert into workspace_streams values (?, 0, ?, ?, ?, ?, ?, ?, 0, ?, null, ?, 0, ?)",
+                   (uuid.uuid4().bytes, row["kind"], row.get("path"), snapshot, vv, b"", len(snapshot), vv,
+                    int("path" in row), row.get("path", "").lower() or None))
     db.commit()
   PY
 

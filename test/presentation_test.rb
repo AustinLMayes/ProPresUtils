@@ -47,9 +47,25 @@ class PresentationTest < Minitest::Test
     theme = JSON.parse(File.read(File.join(FIXTURES, "themes/02 GPC Standard Theme.json")))
     _, err, status = TestStore.build(@db, [
       {kind: "Presentation", path: SERMON, value: sermon["value"], trees: %w[cue_group_placements]},
-      {kind: "Theme", path: theme["path"], value: theme["value"]}
+      {kind: "Theme", path: theme["path"], value: theme["value"]},
+      {kind: "LibraryData", value: {rootLibrary: {ChildType: {libraryChildren: {libraries: [library("Utility", "Alpha", "CFC")]}}}}}
     ])
     assert status.success?, err
+  end
+
+  def library(name, *docs)
+    {url: file_url("Libraries/#{name}"),
+     ChildType: {libraryItems: {items: docs.map { |doc| {url: file_url("Libraries/#{name}/#{doc}.pro")} }}}}
+  end
+
+  def file_url(path)
+    {platform: 1, Storage: nil, RelativeFilePath: {__tag: "local", local: {root: 10, path: path}}}
+  end
+
+  def pro_store(*args)
+    out, err, status = Open3.capture3(env, TestStore::PYTHON, File.join(ROOT, "pro_store.py"), *args)
+    assert status.success?, err
+    out
   end
 
   def run_write(spec = @spec)
@@ -68,6 +84,53 @@ class PresentationTest < Minitest::Test
     out, err, status = Open3.capture3(env, TestStore::PYTHON, File.join(ROOT, "pro_store.py"), "read", SERMON)
     assert status.success?, err
     JSON.parse(out.lines.first)["value"]
+  end
+
+  def new_doc(path)
+    Open3.capture3(env, File.join(ROOT, "bin/presentation"), "new", path)
+  end
+
+  def test_new_adds_a_doc_that_write_can_fill
+    path = "Utility/Candlelight - Luke 2"
+    @spec["docs"][0]["path"] = path
+    _, err, status = run_write
+    refute status.success?
+    assert_includes err, "make it with bin/presentation new"
+
+    out, err, status = new_doc(path)
+    assert status.success?, err
+    uuid = JSON.parse(out)["uuid"]
+    pending = JSON.parse(pro_store("sync"))["pending"]
+    assert_equal ["LibraryData", "Presentation"], pending.map { |row| row["kind"] }.sort
+    assert pending.all? { |row| row["ours"] }
+    items = JSON.parse(pro_store("--kind", "LibraryData", "read"))
+      .dig("value", "rootLibrary", "ChildType", "libraryChildren", "libraries", 0, "ChildType", "libraryItems", "items")
+    assert_equal ["Alpha", "Candlelight - Luke 2", "CFC"],
+                 items.map { |item| File.basename(item.dig("url", "RelativeFilePath", "local", "path"), ".pro") }
+
+    write
+    filled = JSON.parse(pro_store("read", path))["value"]
+    assert_equal uuid, filled["uuid"]
+    assert_equal @spec["docs"][0]["groups"].size, filled["cue_group_placements"].size
+  end
+
+  def test_new_refuses_a_taken_name_and_an_unknown_library
+    _, err, status = new_doc(SERMON.downcase)
+    refute status.success?
+    assert_includes err, "already exists"
+    _, err, status = new_doc("Nope/X")
+    refute status.success?
+    assert_includes err, 'no library \'Nope\''
+  end
+
+  def test_an_older_version_writes_back_after_its_groups_were_replaced
+    before = doc
+    write
+    refute_equal Outline.doc(SERMON, before), outline
+    _, err, status = Open3.capture3(env, TestStore::PYTHON, File.join(ROOT, "pro_store.py"), "write",
+                                    stdin_data: JSON.generate({path: SERMON, value: before}))
+    assert status.success?, err
+    assert_equal Outline.doc(SERMON, before), outline
   end
 
   def outline

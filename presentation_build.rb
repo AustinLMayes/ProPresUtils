@@ -52,7 +52,7 @@ module PresentationBuild
 
   def presentation(path)
     ProStore.each_presentation(path) { |doc_path, pres| return pres if doc_path == path }
-    raise Refused, "no presentation at #{path}, make it in ProPresenter first"
+    raise Refused, "no presentation at #{path}, make it with bin/presentation new"
   end
 
   def check(path, pres, stamp, plan_id)

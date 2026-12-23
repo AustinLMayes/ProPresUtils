@@ -118,6 +118,16 @@ class ProStoreTest < Minitest::Test
     assert_operator state["updated_at_ms"], :>, 0
   end
 
+  def test_a_write_carries_the_time_it_was_made
+    build
+    before = Time.now.to_i
+    _, err, status = pro_store("--kind", "Presentation", "write", stdin: JSON.generate({path: "Songs/A", value: {name: "B"}}))
+    assert status.success?, err
+    out, err, status = pro_store("history", "Songs/A")
+    assert status.success?, err
+    assert_operator JSON.parse(out.lines.last)["timestamp"], :>=, before
+  end
+
   def test_own_unsynced_writes_dont_block_the_next
     build
     assert write_templates("first")[2].success?

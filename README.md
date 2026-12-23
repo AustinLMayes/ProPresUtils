@@ -54,8 +54,9 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   the styling it calls for (`S - BLACK` on a bright background, `S - White` otherwise). `bin/asset brightness FILE...`
   prints the last two without importing
 
+- `bin/presentation new LIBRARY/NAME...` - Add empty docs to a library, for `write` to fill. Refuses a taken name.
 - `bin/presentation write SPEC.json` - Rebuild each of the spec's docs (they must already exist) from its groups and
-  arrangements. Scripture slides are copies of their theme slide with the verse in `Scripture` and `Reference`, image
+  arrangements. An arrangement that only repeats the groups in order is refused: use `"arrangements": []`. Scripture slides are copies of their theme slide with the verse in `Scripture` and `Reference`, image
   files are imported into `Media/Assets` and `media-ref`s must already be there. An image with `"background": true`
   goes on the background layer, so it clears a verse in looks that hide slide content. Run it before `bin/playlist`, which
   pins the arrangements it makes. Each doc gets a stamp (plan, input hash, outline hash) in

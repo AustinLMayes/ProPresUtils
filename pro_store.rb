@@ -34,6 +34,12 @@ module ProStore
     out.each_line { |line| res = JSON.parse(line); yield res["path"], res["changed"] if block_given? }
   end
 
+  def create(path)
+    out, status = Open3.capture2(PYTHON, BRIDGE, "create", path)
+    raise "pro_store.py create failed" unless status.success?
+    JSON.parse(out)
+  end
+
   def sync_state
     out, status = Open3.capture2(PYTHON, BRIDGE, "sync")
     raise "pro_store.py sync failed" unless status.success?
