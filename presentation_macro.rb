@@ -16,6 +16,28 @@ module PresentationMacro
     change(docs) { |actions| actions.reject { |action| uuid(action) == macro["parameter_uuid"] } }
   end
 
+  def add_stage(name, docs)
+    layout = ProStore.read("Stage")["layouts"].find { |l| l["name"] == name } or
+      raise PresentationBuild::Refused, "no stage layout #{name.inspect}"
+    assignment = {"screen" => confidence_screen, "layout" => {"parameter_name" => name, "parameter_uuid" => layout["uuid"]}}
+    change(docs) do |actions|
+      next actions if actions.any? { |action| layouts(action).include?(layout["uuid"]) }
+      actions.reject { |action| stage(action) } + [stage_action(assignment)]
+    end
+  end
+
+  def remove_stage(name, docs)
+    change(docs) do |actions|
+      actions.reject { |action| assignments(action).any? { |a| a.dig("layout", "parameter_name") == name } }
+    end
+  end
+
+  def confidence_screen
+    actions = ProStore.read("Macros")["macro_collections"].flat_map { |c| c["macros"] }.flat_map { |m| m["actions"] || [] }
+    actions.flat_map { |action| assignments(action) }.map { |a| a["screen"] }.find { |s| s["parameter_name"] == "CONF" } or
+      raise PresentationBuild::Refused, "no macro sets the CONF screen, can't tell its id"
+  end
+
   def change(docs)
     updated = docs.to_h do |path|
       pres = PresentationBuild.presentation(path)
@@ -45,6 +67,24 @@ module PresentationMacro
     {"uuid" => ProStore.new_uuid, "name" => "", "isEnabled" => true, "type" => 23, "duration" => 0.0, "delay_time" => 0.0,
      "label" => {"color" => nil, "text" => nil},
      "ActionTypeData" => {"__tag" => "macro", "macro" => {"identification" => macro}}}
+  end
+
+  def stage_action(assignment)
+    {"uuid" => ProStore.new_uuid, "name" => "Stage", "isEnabled" => true, "type" => 1, "duration" => 0.0, "delay_time" => 0.0,
+     "label" => {"color" => nil, "text" => nil},
+     "ActionTypeData" => {"__tag" => "stage", "stage" => {"stage_screen_assignments" => [assignment], "slide_target" => 0}}}
+  end
+
+  def stage(action)
+    action.dig("ActionTypeData", "stage")
+  end
+
+  def assignments(action)
+    stage(action)&.fetch("stage_screen_assignments") || []
+  end
+
+  def layouts(action)
+    assignments(action).map { |a| a.dig("layout", "parameter_uuid") }
   end
 
   def uuid(action)

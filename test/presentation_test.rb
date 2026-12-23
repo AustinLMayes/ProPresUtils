@@ -48,7 +48,9 @@ class PresentationTest < Minitest::Test
     _, err, status = TestStore.build(@db, [
       {kind: "Presentation", path: SERMON, value: sermon["value"], trees: %w[cue_group_placements]},
       {kind: "Theme", path: theme["path"], value: theme["value"]},
-      {kind: "Macros", value: {macro_collections: [{uuid: "L", name: "LOOKS", macros: [{uuid: "M1", name: "LOOK - Lyrics"},
+      {kind: "Stage", value: {layouts: [{uuid: "S1", name: "Current"}, {uuid: "S2", name: "Current-Next"}]}},
+      {kind: "Macros", value: {macro_collections: [{uuid: "L", name: "LOOKS", macros: [{uuid: "M1", name: "LOOK - Lyrics", actions: [
+        {ActionTypeData: {__tag: "stage", stage: {stage_screen_assignments: [{screen: {parameter_name: "CONF", parameter_uuid: "C1"}}]}}}]},
                                                                                        {uuid: "M2", name: "LOOK - MIRROR Lyrics"}]}]}},
       {kind: "LibraryData", value: {rootLibrary: {ChildType: {libraryChildren: {libraries: [library("Utility", "Alpha", "CFC")]}}}}}
     ])
@@ -157,6 +159,27 @@ class PresentationTest < Minitest::Test
     assert_equal 3, run_write[2].exitstatus
 
     assert macro("--remove", "LOOK - MIRROR Lyrics", SERMON)[2].success?
+    assert_equal clean, outline
+  end
+
+  def test_stage_sets_the_confidence_layout_beside_a_macro
+    write
+    clean = outline
+    stage = ->(*args) { Open3.capture3(env, File.join(ROOT, "bin/presentation"), "stage", *args) }
+    assert macro("LOOK - Lyrics", SERMON)[2].success?
+    assert stage.call("Current", SERMON)[2].success?
+    assert stage.call("Current-Next", SERMON)[2].success?
+    pres = doc
+    actions = pres["cues"][ProStore.cue_ids(ProStore.groups(pres).first).first]["actions"]
+    set = actions.filter_map { |action| action.dig("ActionTypeData", "stage", "stage_screen_assignments") }
+    assert_equal [[{"screen" => {"parameter_name" => "CONF", "parameter_uuid" => "C1"},
+                    "layout" => {"parameter_name" => "Current-Next", "parameter_uuid" => "S2"}}]], set
+    assert_equal ["LOOK - Lyrics"], first_slide_macros
+    assert_equal false, JSON.parse(stage.call("Current-Next", SERMON)[0]).first["changed"]
+    refute stage.call("Nope", SERMON)[2].success?
+
+    assert stage.call("--remove", "Current-Next", SERMON)[2].success?
+    assert macro("--remove", "LOOK - Lyrics", SERMON)[2].success?
     assert_equal clean, outline
   end
 
