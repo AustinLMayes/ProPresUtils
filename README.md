@@ -83,7 +83,7 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   next placeholder, else the end of the section. A header the template repeats only takes slots up to its placeholders.
   A doc that doesn't exist is left out and an arrangement that doesn't exist is left unset; both are listed under
   `missing`. With `"template": null` (a special event) the slots' own names become the headers, in slot order, colored
-  like a template header of the same name or else the first one. `bin/playlist arrangements LIBRARY/NAME [--pco NAME]` lists a doc's arrangements, and with `--pco` picks
+  like a template header of the same name or else the next template color not in use. `bin/playlist arrangements LIBRARY/NAME [--pco NAME]` lists a doc's arrangements, and with `--pco` picks
   the one whose `vN` token matches exactly (`v1` → `v1 - …`, never `v1.1`), or none when it isn't the only one.
   `bin/playlist song TITLE [--pco NAME] [--library LIBRARY]` finds the docs named `TITLE - …` in `Global Songs`,
   ignoring case and punctuation, then parentheticals (`Firm Foundation (He Wont)`) when nothing matched; with exactly

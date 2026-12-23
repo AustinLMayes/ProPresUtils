@@ -24,10 +24,17 @@ module PlaylistBuild
   def from_slots(templates, slots)
     headers = templates.flat_map { |t| t["playlist_items"] }.select { |item| header?(item) }
     raise Refused, "no template has a header to copy" if headers.empty?
-    items = slots.map { |slot| slot["slot"] }.uniq.map do |name|
-      (headers.find { |header| header["name"] == name } || headers.first).merge("name" => name)
-    end
-    {"playlist_items" => items}
+    names = slots.map { |slot| slot["slot"] }.uniq
+    named = names.to_h { |name| [name, headers.find { |header| header["name"] == name }] }
+    taken = named.values.compact.map { |header| color(header) }
+    spare = headers.uniq { |header| color(header) }.reject { |header| taken.include?(color(header)) }
+    spare = headers if spare.empty?
+    spare = spare.cycle
+    {"playlist_items" => names.map { |name| (named[name] || spare.next).merge("name" => name) }}
+  end
+
+  def color(header)
+    header.dig("ItemType", "header", "color")
   end
 
   def arrangements_of(doc)

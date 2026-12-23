@@ -202,6 +202,19 @@ class PlaylistTest < Minitest::Test
     assert_equal false, write(spec)["changed"]
   end
 
+  def test_headers_without_a_template_each_get_their_own_color
+    build_store
+    names = ["Pre Service", "Opening", "The Christmas Story", "Candlelight", "Post Service"]
+    write({"name" => "C", "template" => nil,
+           "slots" => names.map { |name| {"slot" => name, "doc" => "Service Elements/_PREPOST-BRAND", "arrangement" => nil} }})
+
+    sunday = templates["templates"].find { |t| t["name"] == "01 Sunday Standard" }["playlist_items"]
+      .to_h { |item| [item["name"], item.dig("ItemType", "header", "color")] }
+    got = items("C").to_h { |name, kind| [name, kind.dig("item", "ItemType", "header", "color")] }.slice(*names)
+    assert_equal sunday.values_at("Pre Service", "Opener", "Preliminaries", "Worship", "Post Service"), got.values
+    assert_equal got.values.uniq, got.values
+  end
+
   def test_new_items_nest_loro_containers_the_way_the_app_does
     build_store
     before = TestStore.containers(@db, "PlaylistLibrary", "playlists").map(&:last).uniq
