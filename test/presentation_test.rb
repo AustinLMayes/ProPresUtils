@@ -48,6 +48,8 @@ class PresentationTest < Minitest::Test
     _, err, status = TestStore.build(@db, [
       {kind: "Presentation", path: SERMON, value: sermon["value"], trees: %w[cue_group_placements]},
       {kind: "Theme", path: theme["path"], value: theme["value"]},
+      {kind: "Macros", value: {macro_collections: [{uuid: "L", name: "LOOKS", macros: [{uuid: "M1", name: "LOOK - Lyrics"},
+                                                                                       {uuid: "M2", name: "LOOK - MIRROR Lyrics"}]}]}},
       {kind: "LibraryData", value: {rootLibrary: {ChildType: {libraryChildren: {libraries: [library("Utility", "Alpha", "CFC")]}}}}}
     ])
     assert status.success?, err
@@ -112,6 +114,39 @@ class PresentationTest < Minitest::Test
     filled = JSON.parse(pro_store("read", path))["value"]
     assert_equal uuid, filled["uuid"]
     assert_equal @spec["docs"][0]["groups"].size, filled["cue_group_placements"].size
+  end
+
+  def macro(*args)
+    Open3.capture3(env, File.join(ROOT, "bin/presentation"), "macro", *args)
+  end
+
+  def first_slide_macros
+    pres = doc
+    pres["cues"][ProStore.cue_ids(ProStore.groups(pres).first).first]["actions"]
+      .filter_map { |action| action.dig("ActionTypeData", "macro", "identification", "parameter_name") }
+  end
+
+  def test_macro_goes_on_the_first_slide_once_and_comes_off_again
+    write
+    clean = outline
+    assert macro("LOOK - Lyrics", SERMON)[2].success?
+    assert_equal ["LOOK - Lyrics"], first_slide_macros
+    assert_equal 1, outline.grep(/action macro/).size
+
+    assert macro("LOOK - MIRROR Lyrics", SERMON)[2].success?
+    assert_equal ["LOOK - MIRROR Lyrics"], first_slide_macros
+    out, = macro("LOOK - MIRROR Lyrics", SERMON)
+    assert_equal false, JSON.parse(out).first["changed"]
+    assert_equal 3, run_write[2].exitstatus
+
+    assert macro("--remove", "LOOK - MIRROR Lyrics", SERMON)[2].success?
+    assert_equal clean, outline
+  end
+
+  def test_an_unknown_macro_is_refused
+    _, err, status = macro("LOOK - Nope", SERMON)
+    refute status.success?
+    assert_includes err, 'no macro "LOOK - Nope"'
   end
 
   def test_new_refuses_a_taken_name_and_an_unknown_library
