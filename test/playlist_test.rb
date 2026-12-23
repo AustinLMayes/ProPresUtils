@@ -182,6 +182,41 @@ class PlaylistTest < Minitest::Test
     assert_nil playlist_node("PG")
   end
 
+  def test_without_a_template_the_slots_make_the_headers
+    @arrangements["Service Elements/_SERMON - WED"] = [{"uuid" => "E1", "name" => "Luke 2"}, {"uuid" => "E2", "name" => "Light"}]
+    build_store
+    spec = {"name" => "Christmas Candlelight Service", "template" => nil, "slots" => [
+      {"slot" => "Pre Service", "doc" => "Service Elements/_PREPOST-BRAND", "arrangement" => nil},
+      {"slot" => "Candlelight", "doc" => "Service Elements/_SERMON - WED", "arrangement" => "Luke 2"},
+      {"slot" => "Candlelight", "doc" => "Global Songs/Heaven - UPCI Music", "arrangement" => "v1 - UPCI Music"},
+      {"slot" => "Candlelight", "doc" => "Service Elements/_SERMON - WED", "arrangement" => "Light"}
+    ]}
+    result = write(spec)
+
+    assert_empty result["missing"]
+    assert_equal [
+      ["Pre Service", "header", nil], ["_PREPOST-BRAND", "presentation", nil],
+      ["Candlelight", "header", nil], ["_SERMON - WED", "presentation", "E1"],
+      ["Heaven - UPCI Music", "presentation", "FC4A4048-8691-41AC-8F8E-40DDEEE748BC"], ["_SERMON - WED", "presentation", "E2"]
+    ], kinds(spec["name"])
+    assert_equal false, write(spec)["changed"]
+  end
+
+  def test_new_items_nest_loro_containers_the_way_the_app_does
+    build_store
+    before = TestStore.containers(@db, "PlaylistLibrary", "playlists").map(&:last).uniq
+    write({"name" => "Prayer Gathering", "template" => "03 Prayer Gathering", "slots" => []})
+    after = TestStore.containers(@db, "PlaylistLibrary", "playlists")
+
+    item = %w[Kind Kind/item Kind/item/ItemType]
+    assert_includes before, %w[Kind Kind/playlist Kind/playlist/LinkData]
+    assert_empty after.reject { |_, nested| nested.include?("Kind") }
+    assert_equal [%w[Kind Kind/group], %w[Kind Kind/playlist Kind/playlist/LinkData],
+                  item + %w[Kind/item/ItemType/header Kind/item/ItemType/header/actions],
+                  item + %w[Kind/item/ItemType/placeholder],
+                  item + %w[Kind/item/ItemType/presentation]].sort, after.map(&:last).uniq.sort
+  end
+
   def test_unknown_slot_is_refused
     build_store
     spec_file = File.join(@dir, "spec.json")

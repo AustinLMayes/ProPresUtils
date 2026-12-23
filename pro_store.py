@@ -25,6 +25,8 @@ WORKSPACES = os.path.expanduser("~/Library/Application Support/RenewedVision/Pro
 UUID_KEY = re.compile(r"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$", re.I)
 CONTAINERS = {"Map": LoroMap, "MovableList": LoroMovableList, "Tree": LoroTree}
 WRITER = "pro_store"
+TEMPLATE_ITEM = "root/templates/[]/playlist_items/[]/ItemType"
+LIBRARY_ITEM = "root/playlists/<node>/meta/Kind/item/ItemType"
 
 
 def db_path():
@@ -143,34 +145,37 @@ class Schema:
         if self.types is None:
             self.types = defaultdict(set)
             for (snapshot,) in self.db.execute("select snapshot from workspace_streams where kind = ?", (self.kind,)):
-                for k, v in load(snapshot).get_deep_value_with_id().items():
-                    self._walk(v, k)
+                self._walk(load(snapshot).get_map("root"), "root")
+            if self.kind == "PlaylistLibrary":
+                templates = Schema(self.db, "PlaylistTemplates")
+                templates.at("root")
+                for path, types in templates.types.items():
+                    if path.startswith(TEMPLATE_ITEM):
+                        self.types[LIBRARY_ITEM + path.removeprefix(TEMPLATE_ITEM)] |= types
         return self.types.get(path, set())
 
     def container(self, path):
         return next((t for t in self.at(path) if t in CONTAINERS), None)
 
     def _walk(self, v, path):
-        if isinstance(v, dict) and isinstance(v.get("cid"), str) and v["cid"].startswith("cid:") and "value" in v:
-            t = v["cid"].rsplit(":", 1)[1]
-            self.types[path].add(t)
-            if t == "Map":
-                for k, x in v["value"].items():
-                    self._walk(x, f"{path}/{key_pattern(k)}")
-            elif t == "MovableList":
-                for x in v["value"]:
-                    self._walk(x, path + "/[]")
-            elif t == "Tree":
-                stack = list(v["value"])
-                while stack:
-                    node = stack.pop()
-                    self._walk(node["meta"], path + "/<node>/meta")
-                    stack += node["children"]
-        else:
-            self.types[path].add(type(v).__name__)
-            if isinstance(v, dict):
-                for k, x in v.items():
-                    self._walk(x, f"{path}/{key_pattern(k)}")
+        if hasattr(v, "container"):
+            v = v.container
+        elif hasattr(v, "value"):
+            v = v.value
+        self.types[path].add(type(v).__name__.removeprefix("Loro"))
+        if isinstance(v, LoroMap):
+            for k in v.keys():
+                self._walk(v.get(k), f"{path}/{key_pattern(k)}")
+        elif isinstance(v, LoroMovableList):
+            for i in range(len(v)):
+                self._walk(v.get(i), path + "/[]")
+        elif isinstance(v, LoroTree):
+            for node in v.nodes():
+                if not v.is_node_deleted(node):
+                    self._walk(v.get_meta(node), path + "/<node>/meta")
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                self._walk(x, f"{path}/{key_pattern(k)}")
 
 
 def key_pattern(k):
