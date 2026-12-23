@@ -236,6 +236,20 @@ class PresentationTest < Minitest::Test
     end
   end
 
+  def test_compare_songs_shows_edits_and_names_the_rest
+    old, new = %w[old new].map { |name| File.join(@dir, name).tap { |dir| Dir.mkdir(dir) } }
+    {"Same" => "a", "Edit" => "Verse 1\nNo one <else>", "Gone" => "c"}.each { |name, text| File.write(File.join(old, "#{name}.txt"), text) }
+    {"Same" => "a", "Edit" => "Verse 1\nNo else", "Added" => "d"}.each { |name, text| File.write(File.join(new, "#{name}.txt"), text) }
+    page = File.join(@dir, "page.html")
+    out, err, status = Open3.capture3(File.join(ROOT, "bin/compare-songs"), old, new, page)
+    assert status.success?, err
+    assert_equal "1 edited, 1 new, 1 only in the old folder\n", out
+    html = File.read(page)
+    assert_includes html, %(<div class="del">-No one &lt;else&gt;</div>)
+    assert_includes html, %(<div class="add">+No else</div>)
+    refute_includes html, "Same"
+  end
+
   def test_rename_keeps_the_doc_and_moves_its_playlist_items
     before = JSON.parse(pro_store("read", "Utility/Song"))["value"]
     file = File.join(@dir, "renames.json")

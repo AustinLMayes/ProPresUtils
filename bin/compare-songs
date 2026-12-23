@@ -1,0 +1,27 @@
+#!/usr/bin/env ruby
+require 'cgi'
+require 'open3'
+
+old, new, out = ARGV
+abort "usage: bin/compare-songs OLD_DIR NEW_DIR OUT.html (a page of every text file that differs, old in red, new in green)" unless out && File.directory?(old) && File.directory?(new)
+
+songs = ->(dir) { Dir.children(dir).select { |file| file.end_with?(".txt") }.to_h { |file| [file.unicode_normalize(:nfc), File.join(dir, file)] } }
+before, after = songs.(old), songs.(new)
+changed = (before.keys & after.keys).sort.reject { |file| File.binread(before[file]) == File.binread(after[file]) }
+
+name = ->(file) { CGI.escapeHTML(File.basename(file, ".txt")) }
+list = ->(title, files) { "<h2>#{title} (#{files.size})</h2><ul>#{files.sort.map { |file| "<li>#{name.(file)}</li>" }.join}</ul>" if files.any? }
+cards = changed.map do |file|
+  diff, = Open3.capture2("/usr/bin/diff", "-U1", before[file], after[file])
+  lines = diff.force_encoding("UTF-8").lines(chomp: true).drop(2).reject { |line| line.start_with?("\\") }
+  rows = lines.map { |line| %(<div class="#{{"+" => "add", "-" => "del"}[line[0]]}">#{line.start_with?("@@") ? "…" : CGI.escapeHTML(line)}</div>) }
+  "<section><h3>#{name.(file)}</h3><pre>#{rows.join}</pre></section>"
+end
+
+File.write(out, <<~HTML)
+  <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Song changes</title>
+  <style>body{font:16px/1.5 -apple-system,sans-serif;max-width:860px;margin:32px auto;padding:0 20px;color:#1c1c1e;background:#fff}section{border:1px solid #e0e0e0;border-radius:8px;padding:4px 14px;margin:10px 0}pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,monospace}.add{background:#e3f6e5}.del{background:#fde7e7}</style>
+  <h1>Song changes</h1><h2>Edited (#{changed.size})</h2>#{cards.join}
+  #{list.("New", after.keys - before.keys)}#{list.("Only in the old folder", before.keys - after.keys)}</html>
+HTML
+puts "#{changed.size} edited, #{(after.keys - before.keys).size} new, #{(before.keys - after.keys).size} only in the old folder"

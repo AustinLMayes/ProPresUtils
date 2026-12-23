@@ -23,6 +23,7 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
 - `arrangement_importer.rb IN_DIR [LIBRARY]` - Import song arrangements from text files back into documents - useful for re-importing documents from text without losing arrangement data
 - `bin/import-songs TEXT_DIR ARRANGEMENT_DIR LIBRARY` - Make a document for each exported text file `LIBRARY` doesn't have,
   with its arrangements. Existing documents are left alone; exit 1 if a file doesn't start with a section name
+- `bin/compare-songs OLD_DIR NEW_DIR OUT.html` - A page of the exported files that differ, old beside new
 - `bin/check-songs [--fix] LIBRARY[/NAME]` - List songs that look unfinished: no lyrics, unnamed sections, section names typed as
   lyrics, hidden or look-alike characters, `TAG:` arrangements that don't play that section, two songs with the same lyrics.
   `--fix` retypes look-alike letters and removes hidden characters
