@@ -2,7 +2,7 @@ require_relative 'pro_store'
 require_relative 'text_clean'
 
 module SongCheck
-  LOOKALIKE = /[\u0400-\u04ff\u00ad\u200b-\u200f\u2028-\u202f\u2060-\u2064\ufeff\ufffd]/
+  LOOKALIKE = /[\u0400-\u04ff\u0080-\u0084\u0086-\u009f\u00ad\u200b-\u200f\u2028-\u202f\u2060-\u2064\ufeff\ufffd]/
   LABEL = /\A(verse|chorus|bridge|tag|refrain|vamp|(pre|post) chorus) ?\d\z/i
 
   ESCAPE = /\\uc0\\u(\d+) (?!\\u\d)/
