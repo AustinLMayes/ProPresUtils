@@ -13,10 +13,20 @@ module PresentationRename
     missing = renames.keys - docs.keys
     raise Refused, "no presentation at #{missing.join(", ")}" if missing.any?
     created = ProStore.create(*renames.values).to_h { |doc| [doc["path"], doc["uuid"]] }
-    ProStore.write(renames.to_h { |old, new| [new, docs[old].merge("uuid" => created[new])] })
+    ProStore.write(renames.to_h { |old, new| [new, retitle(new, docs[old].merge("uuid" => created[new]))] })
     playlists = repoint(renames)
     ProStore.delete(*renames.keys)
     {"renamed" => renames, "playlist_items" => playlists}
+  end
+
+  def retitle(path, pres)
+    title, author = File.basename(path).split(" - ", 2)
+    pres["name"] = File.basename(path)
+    if pres["ccli"]
+      pres["ccli"]["song_title"] = title
+      pres["ccli"]["author"] = author if author && author != "Hymn"
+    end
+    pres
   end
 
   def repoint(renames)

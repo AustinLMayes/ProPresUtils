@@ -246,6 +246,8 @@ class PresentationTest < Minitest::Test
 
     after = JSON.parse(pro_store("read", "Utility/Hymn"))["value"]
     refute_equal before["uuid"], after["uuid"]
+    assert_equal "Hymn", after["name"]
+    assert_equal "Hymn", after["ccli"]["song_title"] if after["ccli"]
     content = ->(pres) { [pres["cues"], pres["arrangements"], ProStore.groups(pres).map { |g| [ProStore.group_name(g), ProStore.group_uuid(g), ProStore.cue_ids(g)] }] }
     assert_equal content.(before), content.(after)
     playlists = pro_store("--kind", "PlaylistLibrary", "read")
