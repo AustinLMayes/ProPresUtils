@@ -40,6 +40,12 @@ module ProStore
     JSON.parse(out)
   end
 
+  def delete(*paths)
+    out, status = Open3.capture2(PYTHON, BRIDGE, "delete", *paths)
+    raise "pro_store.py delete failed" unless status.success?
+    JSON.parse(out)
+  end
+
   def sync_state
     out, status = Open3.capture2(PYTHON, BRIDGE, "sync")
     raise "pro_store.py sync failed" unless status.success?

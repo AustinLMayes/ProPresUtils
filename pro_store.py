@@ -371,6 +371,23 @@ def cmd_create(db, args):
     print(json.dumps({"path": args.path, "uuid": str(document_id).upper()}))
 
 
+def cmd_delete(db, args):
+    ensure_writable(db)
+    library_id, snapshot = document(db, "LibraryData", None)
+    libraries = load(snapshot)
+    ids = []
+    for path in args.paths:
+        ids.append(document(db, "Presentation", path)[0])
+        items = library_items(libraries, path.rpartition("/")[0])
+        entries = [i["url"]["RelativeFilePath"]["local"]["path"] for i in items.get_deep_value()]
+        items.delete(entries.index(f"Libraries/{path}.pro"), 1)
+    libraries.commit_with(commit_msg=WRITER)
+    with db:
+        db.executemany("delete from workspace_streams where document_id = ? and scope = 0", [(i,) for i in ids])
+        save(db, library_id, libraries)
+    print(json.dumps({"deleted": args.paths}))
+
+
 def library_items(doc, name):
     libraries = doc.get_by_str_path(LIBRARIES).container
     for i in range(len(libraries)):
@@ -449,6 +466,8 @@ def main():
     sub.add_parser("write", help="apply JSON lines {path, value} from stdin")
     p = sub.add_parser("create", help="add an empty presentation to a library")
     p.add_argument("path", help="LIBRARY/NAME")
+    p = sub.add_parser("delete", help="remove presentations from their library")
+    p.add_argument("paths", nargs="+", help="LIBRARY/NAME")
     p = sub.add_parser("history", help="list a document's edits, or print it as it was at a unix time")
     p.add_argument("path")
     p.add_argument("--at", type=int)
@@ -464,7 +483,7 @@ def main():
         print(os.path.dirname(os.path.dirname(db_path())))
         return
     db = sqlite3.connect(db_path(), timeout=10)
-    {"read": cmd_read, "write": cmd_write, "create": cmd_create, "history": cmd_history, "sync": cmd_sync, "backup": cmd_backup,
+    {"read": cmd_read, "write": cmd_write, "create": cmd_create, "delete": cmd_delete, "history": cmd_history, "sync": cmd_sync, "backup": cmd_backup,
      "restore": cmd_restore}[args.cmd](db, args)
 
 

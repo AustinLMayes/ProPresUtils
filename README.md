@@ -55,6 +55,7 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   prints the last two without importing
 
 - `bin/presentation new LIBRARY/NAME...` - Add empty docs to a library, for `write` to fill. Refuses a taken name.
+- `bin/presentation delete LIBRARY/NAME...` - Remove docs from their library. All or none when one doesn't exist.
 - `bin/presentation macro [--remove] MACRO LIBRARY/NAME...` - Put a macro on each doc's first slide, replacing one from
   the same collection (`LOOKS`), or take it off.
 - `bin/presentation write SPEC.json` - Rebuild each of the spec's docs (they must already exist) from its groups and

@@ -116,6 +116,23 @@ class PresentationTest < Minitest::Test
     assert_equal @spec["docs"][0]["groups"].size, filled["cue_group_placements"].size
   end
 
+  def test_delete_undoes_new_and_leaves_the_other_docs
+    library = -> { JSON.parse(pro_store("--kind", "LibraryData", "read"))["value"] }
+    before = library.call
+    path = @spec["docs"][0]["path"] = "Utility/Candlelight - Luke 2"
+    assert new_doc(path)[2].success?
+    delete = ->(*paths) { Open3.capture3(env, File.join(ROOT, "bin/presentation"), "delete", *paths) }
+
+    refute delete.call(path, "Utility/Nope")[2].success?
+    refute_empty pro_store("read", path)
+
+    assert delete.call(path)[2].success?
+    assert_empty pro_store("read", path)
+    refute_empty pro_store("read", SERMON)
+    assert_equal before, library.call
+    assert_equal ["LibraryData"], JSON.parse(pro_store("sync"))["pending"].map { |row| row["kind"] }
+  end
+
   def macro(*args)
     Open3.capture3(env, File.join(ROOT, "bin/presentation"), "macro", *args)
   end

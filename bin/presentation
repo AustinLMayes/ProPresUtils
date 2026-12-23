@@ -6,6 +6,7 @@ require_relative '../presentation_merge'
 
 USAGE = <<~TXT
   usage: bin/presentation new LIBRARY/NAME...
+         bin/presentation delete LIBRARY/NAME...
          bin/presentation macro [--remove] MACRO LIBRARY/NAME... (on the first slide)
          bin/presentation write SPEC.json (exit 3: a doc changed since it was built for this plan)
          bin/presentation diff SPEC.json
@@ -15,6 +16,10 @@ TXT
 verb, file, answers = ARGV
 if verb == "new" && file
   ARGV.drop(1).each { |path| puts JSON.generate(ProStore.create(path)) }
+  exit
+end
+if verb == "delete" && file
+  puts JSON.generate(ProStore.delete(*ARGV.drop(1)))
   exit
 end
 if verb == "macro"
