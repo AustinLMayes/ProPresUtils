@@ -269,6 +269,16 @@ class PlaylistTest < Minitest::Test
                   "pco" => "v1", "resolved" => "v1 - Full"}, JSON.parse(out))
   end
 
+  def test_an_arrangement_in_another_order_than_the_plan_isnt_resolved
+    groups = {"G1" => "Verse 1", "G2" => "Chorus 1", "G3" => "Bridge 2", "G4" => "Spacer"}
+    pres = {"arrangements" => [{"name" => "v1", "group_identifiers_v2" => %w[G1 G2 G4 G3]}],
+            "cue_group_placements" => groups.map { |id, name| ProStore.group_node(name, nil, nil).tap { |g| g["meta"]["uuid"] = id } }}
+    doc = PlaylistBuild.sung(PlaylistBuild.order(pres, "v1"))
+    assert_equal ["verse 1", "chorus 1", "bridge 2"], doc
+    assert_equal doc, PlaylistBuild.sung(["Intro 1", "Verse 1", "Turnaround 1", "Chorus", "Bridge 2", "Ending 1"])
+    refute_equal doc, PlaylistBuild.sung(["Verse 1", "Chorus 1"])
+  end
+
   def test_arrangements_of_a_missing_doc_fail
     build_store
     _, err, status = playlist("arrangements", "Global Songs/Nope")

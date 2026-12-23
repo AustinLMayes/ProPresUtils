@@ -5,21 +5,28 @@ require_relative '../build_spec'
 require_relative '../playlist_build'
 
 USAGE = "usage: bin/playlist write SPEC.json | bin/playlist arrangements LIBRARY/NAME [--pco NAME] | " \
-        "bin/playlist song TITLE [--pco NAME] [--library LIBRARY]"
+        "bin/playlist song TITLE [--pco NAME [--sequence 'Verse 1,Chorus 1,...']] [--library LIBRARY]"
 
-def arrangements(doc, pco)
-  arrangements = PlaylistBuild.arrangements_of(doc) or abort "no presentation at #{doc}"
-  names = arrangements.map { |arr| arr["name"] }
+def arrangements(doc, pco, sequence)
+  pres = PlaylistBuild.presentation(doc) or abort "no presentation at #{doc}"
+  names = (pres["arrangements"] || []).map { |arr| arr["name"] }
   out = {"doc" => doc, "arrangements" => names}
-  out.merge!("pco" => pco, "resolved" => PlaylistBuild.resolve_arrangement(pco, names)) if pco
-  out
+  return out unless pco
+  resolved = PlaylistBuild.resolve_arrangement(pco, names)
+  plan = PlaylistBuild.sung(sequence)
+  return out.merge("pco" => pco, "resolved" => resolved) if resolved.nil? || plan.empty?
+  ours = PlaylistBuild.sung(PlaylistBuild.order(pres, resolved))
+  return out.merge("pco" => pco, "resolved" => resolved) if plan == ours
+  out.merge("pco" => pco, "resolved" => nil, "differs" => {"arrangement" => resolved, "plan" => plan, "doc" => ours})
 end
 
 verb = ARGV.shift
 pco = nil
+sequence = []
 library = "Global Songs"
 OptionParser.new do |opts|
   opts.on("--pco NAME") { |name| pco = name }
+  opts.on("--sequence LIST", Array) { |list| sequence = list }
   opts.on("--library LIBRARY") { |name| library = name }
 end.parse!
 abort USAGE unless ARGV.size == 1
@@ -33,11 +40,11 @@ begin
     abort "#{ARGV[0]} has no playlist" unless spec["playlist"]
     puts JSON.pretty_generate(PlaylistBuild.write(spec["playlist"]))
   when "arrangements"
-    puts JSON.pretty_generate(arrangements(ARGV[0], pco))
+    puts JSON.pretty_generate(arrangements(ARGV[0], pco, sequence))
   when "song"
     docs = PlaylistBuild.songs(ARGV[0], library)
     out = {"title" => ARGV[0], "docs" => docs}
-    out.merge!(arrangements(docs.first, pco)) if docs.one?
+    out.merge!(arrangements(docs.first, pco, sequence)) if docs.one?
     puts JSON.pretty_generate(out)
   else abort USAGE
   end

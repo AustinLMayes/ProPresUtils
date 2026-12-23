@@ -3,6 +3,7 @@ require_relative 'pro_store'
 
 module PlaylistBuild
   TOKEN = /v\d+(?:\.\d+)*(?![\w.])/i
+  UNSUNG = /\A(?:visual|spacer|blank|intro|turnaround|interlude|instrumental|ending|outro)\b|\A\z/
 
   class Refused < StandardError; end
 
@@ -38,7 +39,12 @@ module PlaylistBuild
   end
 
   def arrangements_of(doc)
-    ProStore.each_presentation(doc) { |path, pres| return pres["arrangements"] || [] if path == doc }
+    pres = presentation(doc)
+    pres && (pres["arrangements"] || [])
+  end
+
+  def presentation(doc)
+    ProStore.each_presentation(doc) { |path, pres| return pres if path == doc }
     nil
   end
 
@@ -68,6 +74,17 @@ module PlaylistBuild
     token = pco[TOKEN] or return nil
     matches = names.select { |name| name[/\A#{TOKEN}/]&.casecmp?(token) }
     matches.one? ? matches.first : nil
+  end
+
+  def sung(labels)
+    labels.map { |label| label.downcase.strip }.reject { |label| label.match?(UNSUNG) }
+      .map { |label| label.match?(/\d\z/) ? label : "#{label} 1" }
+  end
+
+  def order(pres, name)
+    names = ProStore.groups(pres).to_h { |group| [ProStore.group_uuid(group), ProStore.group_name(group)] }
+    arrangement = pres["arrangements"].find { |arr| arr["name"] == name }
+    arrangement["group_identifiers_v2"].map { |id| names[id].to_s }
   end
 
   def items(template, slots, arrangements)
