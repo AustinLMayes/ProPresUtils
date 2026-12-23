@@ -58,7 +58,7 @@ class PresentationTest < Minitest::Test
       {kind: "Macros", value: {macro_collections: [{uuid: "L", name: "LOOKS", macros: [{uuid: "M1", name: "LOOK - Lyrics", actions: [
         {ActionTypeData: {__tag: "stage", stage: {stage_screen_assignments: [{screen: {parameter_name: "CONF", parameter_uuid: "C1"}}]}}}]},
                                                                                        {uuid: "M2", name: "LOOK - MIRROR Lyrics"}]}]}},
-      {kind: "LibraryData", value: {rootLibrary: {ChildType: {libraryChildren: {libraries: [library("Utility", "Alpha", "CFC")]}}}}}
+      {kind: "LibraryData", value: {rootLibrary: {ChildType: {libraryChildren: {libraries: [library("Utility", "Alpha", "CFC", "Song")]}}}}}
     ])
     assert status.success?, err
   end
@@ -123,7 +123,7 @@ class PresentationTest < Minitest::Test
     assert pending.all? { |row| row["ours"] }
     items = JSON.parse(pro_store("--kind", "LibraryData", "read"))
       .dig("value", "rootLibrary", "ChildType", "libraryChildren", "libraries", 0, "ChildType", "libraryItems", "items")
-    assert_equal ["Alpha", "Candlelight - Luke 2", "CFC"],
+    assert_equal ["Alpha", "Candlelight - Luke 2", "CFC", "Song"],
                  items.map { |item| File.basename(item.dig("url", "RelativeFilePath", "local", "path"), ".pro") }
 
     write
@@ -234,6 +234,25 @@ class PresentationTest < Minitest::Test
       assert Open3.capture3(env, "ruby", File.join(ROOT, exporter), back, "Utility/New - Band")[2].success?
       assert_equal expected, File.read(File.join(back, "New - Band.txt"))
     end
+  end
+
+  def test_rename_keeps_the_doc_and_moves_its_playlist_items
+    before = JSON.parse(pro_store("read", "Utility/Song"))["value"]
+    file = File.join(@dir, "renames.json")
+    rename = ->(names) { File.write(file, JSON.generate(names)); Open3.capture3(env, File.join(ROOT, "bin/presentation"), "rename", file) }
+    out, err, status = rename.call("Utility/Song" => "Utility/Hymn", "Utility/Alpha" => "Utility/Beta")
+    assert status.success?, err
+    assert_equal 1, JSON.parse(out)["playlist_items"]
+
+    after = JSON.parse(pro_store("read", "Utility/Hymn"))["value"]
+    refute_equal before["uuid"], after["uuid"]
+    content = ->(pres) { [pres["cues"], pres["arrangements"], ProStore.groups(pres).map { |g| [ProStore.group_name(g), ProStore.group_uuid(g), ProStore.cue_ids(g)] }] }
+    assert_equal content.(before), content.(after)
+    playlists = pro_store("--kind", "PlaylistLibrary", "read")
+    assert_includes playlists, "Libraries/Utility/Beta.pro"
+    refute_includes playlists, "Libraries/Utility/Alpha.pro"
+    assert_empty pro_store("read", "Utility/Song")
+    refute rename.call("Utility/Gone" => "Utility/Back")[2].success?
   end
 
   def test_check_songs_fixes_look_alike_letters_and_hidden_characters
