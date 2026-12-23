@@ -58,6 +58,8 @@ module BuildSpec
       errs = names.tally.select { |_, n| n > 1 }.keys.map { |n| "#{at}: group #{n.inspect} defined twice" }
       errs += doc["groups"].select { |g| !g["theme"] && g["slides"].any? { |s| s["kind"] == "scripture" } }
         .map { |g| "#{at}: scripture group #{g["name"].inspect} has no theme" }
+      errs += doc["arrangements"].select { |arr| arr["groups"] == names }
+        .map { |arr| "#{at}: arrangement #{arr["name"].inspect} only repeats the groups in order, leave it out" }
       errs + doc["arrangements"].flat_map do |arr|
         (arr["groups"] - names).map { |n| "#{at}: arrangement #{arr["name"].inspect} names unknown group #{n.inspect}" }
       end

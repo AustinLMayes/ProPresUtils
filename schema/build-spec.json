@@ -39,7 +39,7 @@
       "properties": {
         "path": {"type": "string"},
         "groups": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/group"}},
-        "arrangements": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/arrangement"}},
+        "arrangements": {"type": "array", "items": {"$ref": "#/$defs/arrangement"}},
         "mentioned": {"type": "array", "items": {"type": "string"}}
       }
     },

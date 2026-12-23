@@ -50,6 +50,13 @@ class BuildSpecTest < Minitest::Test
     assert_equal ['$.docs[0]: arrangement "Main" names unknown group "Slide 8"'], BuildSpec.errors(spec)
   end
 
+  def test_arrangement_that_only_repeats_the_groups
+    sermon["arrangements"][0]["groups"] = sermon["groups"].map { |g| g["name"] }
+    assert_equal ['$.docs[0]: arrangement "Main" only repeats the groups in order, leave it out'], BuildSpec.errors(spec)
+    sermon["arrangements"] = []
+    assert_empty BuildSpec.errors(spec)
+  end
+
   def test_scripture_group_needs_theme
     sermon["groups"][2].delete("theme")
     assert_equal ['$.docs[0]: scripture group "Luke 1:30-38" has no theme'], BuildSpec.errors(spec)
