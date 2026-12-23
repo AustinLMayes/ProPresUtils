@@ -6,8 +6,17 @@
       "Global Songs/You Are Jireh - GPC Worship",
       "Global Songs/Away In A Manger",
       "Global Songs/Silent Night - Christmas",
-      "Global Songs/Joy To The World - Joy Of The Lord - Maverick City Music"
+      "Global Songs/Joy To The World - Christmas"
     ]
   },
-  "delete": ["Utility/Candlelight - Luke 2", "Utility/Candlelight - Candle Lighting", "Utility/ZZ Delete Test"]
+  "backgrounds": {
+    "GPC_Candlelight_Background_A_Glow_Green.jpg": [
+      "Global Songs/Away In A Manger"
+    ]
+  },
+  "delete": [
+    "Utility/Candlelight - Luke 2",
+    "Utility/Candlelight - Candle Lighting",
+    "Utility/ZZ Delete Test"
+  ]
 }

@@ -32,6 +32,26 @@ module PresentationMacro
     end
   end
 
+  def add_background(from, docs)
+    media = first_cue(PresentationBuild.presentation(from))["actions"].find { |action| media?(action) } or
+      raise PresentationBuild::Refused, "#{from} has no background on its first slide"
+    file = Outline.media_name(media)
+    change(docs) do |actions|
+      next actions if actions.any? { |action| media?(action) && Outline.media_name(action) == file }
+      copy = ProStore.deep_copy(media).merge("uuid" => ProStore.new_uuid)
+      copy["ActionTypeData"]["media"]["element"]["uuid"] = ProStore.new_uuid
+      actions.reject { |action| media?(action) } + [copy]
+    end
+  end
+
+  def remove_background(file, docs)
+    change(docs) { |actions| actions.reject { |action| media?(action) && Outline.media_name(action) == file } }
+  end
+
+  def media?(action)
+    action.dig("ActionTypeData", "__tag") == "media"
+  end
+
   def confidence_screen
     actions = ProStore.read("Macros")["macro_collections"].flat_map { |c| c["macros"] }.flat_map { |m| m["actions"] || [] }
     actions.flat_map { |action| assignments(action) }.map { |a| a["screen"] }.find { |s| s["parameter_name"] == "CONF" } or

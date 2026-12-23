@@ -9,6 +9,7 @@ USAGE = <<~TXT
          bin/presentation delete LIBRARY/NAME...
          bin/presentation macro [--remove] MACRO LIBRARY/NAME... (on the first slide)
          bin/presentation stage [--remove] LAYOUT LIBRARY/NAME... (the confidence screen's layout, on the first slide)
+         bin/presentation background FROM-DOC LIBRARY/NAME... (FROM-DOC's first-slide art, on the first slide)
          bin/presentation write SPEC.json (exit 3: a doc changed since it was built for this plan)
          bin/presentation diff SPEC.json
          bin/presentation merge SPEC.json ANSWERS.json (the diff, with take: doc|spec on every item that isn't same)
@@ -23,10 +24,11 @@ if verb == "delete" && file
   puts JSON.generate(ProStore.delete(*ARGV.drop(1)))
   exit
 end
-if %w[macro stage].include?(verb)
+if %w[macro stage background].include?(verb)
   args = ARGV.drop(1)
   change = args.delete("--remove") ? :remove : :add
-  change = :"#{change}_stage" if verb == "stage"
+  abort USAGE if verb == "background" && change == :remove
+  change = :"#{change}_#{verb}" unless verb == "macro"
   abort USAGE if args.size < 2
   begin
     puts JSON.pretty_generate(PresentationMacro.public_send(change, args.first, args.drop(1)))

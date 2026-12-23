@@ -8,8 +8,9 @@ module PresentationCleanup
     docs = list["delete"].select { |doc| PlaylistBuild.presentation(doc) }
     kept = docs & others(list["playlist"])
     list["macros"].each { |name, songs| PresentationMacro.remove(name, songs) }
+    list.fetch("backgrounds", {}).each { |file, songs| PresentationMacro.remove_background(file, songs) }
     ProStore.delete(*(docs - kept)) if (docs - kept).any?
-    {"macros_removed" => list["macros"], "deleted" => docs - kept, "kept" => kept}
+    {"macros_removed" => list["macros"], "backgrounds_removed" => list["backgrounds"], "deleted" => docs - kept, "kept" => kept}
   end
 
   def others(playlist)

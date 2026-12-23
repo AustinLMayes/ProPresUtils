@@ -51,6 +51,7 @@ class PresentationTest < Minitest::Test
       {kind: "PlaylistLibrary", trees: %w[playlists], value: {playlists: [
         playlist_node("Event", "Utility/Alpha", "Utility/CFC"), playlist_node("01 Sunday Standard", "Utility/CFC")]}},
       {kind: "Presentation", path: "Utility/Alpha", value: {name: ""}},
+      {kind: "Presentation", path: "Utility/Song", value: sermon["value"], trees: %w[cue_group_placements]},
       {kind: "Presentation", path: "Utility/CFC", value: {name: ""}},
       {kind: "Stage", value: {layouts: [{uuid: "S1", name: "Current"}, {uuid: "S2", name: "Current-Next"}]}},
       {kind: "Macros", value: {macro_collections: [{uuid: "L", name: "LOOKS", macros: [{uuid: "M1", name: "LOOK - Lyrics", actions: [
@@ -191,6 +192,27 @@ class PresentationTest < Minitest::Test
     assert_empty pro_store("read", "Utility/Alpha")
     refute_empty pro_store("read", "Utility/CFC")
     assert cleanup.call("Utility/Alpha")[2].success?
+  end
+
+  def test_background_copies_a_docs_art_and_cleanup_takes_it_off
+    write
+    name = File.basename(images.first)
+    background = -> { Open3.capture3(env, File.join(ROOT, "bin/presentation"), "background", SERMON, "Utility/Song") }
+    _, err, status = background.call
+    assert status.success?, err
+    assert_equal [name], song_art
+    assert_equal false, JSON.parse(background.call[0]).first["changed"]
+
+    list = File.join(@dir, "cleanup.json")
+    File.write(list, JSON.generate({playlist: "Event", macros: {}, backgrounds: {name => ["Utility/Song"]}, delete: []}))
+    assert Open3.capture3(env, File.join(ROOT, "bin/cleanup"), list)[2].success?
+    assert_empty song_art
+  end
+
+  def song_art
+    pres = JSON.parse(pro_store("read", "Utility/Song"))["value"]
+    pres["cues"][ProStore.cue_ids(ProStore.groups(pres).first).first]["actions"]
+      .select { |action| action.dig("ActionTypeData", "__tag") == "media" }.map { |action| Outline.media_name(action) }
   end
 
   def test_stage_sets_the_confidence_layout_beside_a_macro

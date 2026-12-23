@@ -60,7 +60,9 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   the same collection (`LOOKS`), or take it off.
 - `bin/presentation stage [--remove] LAYOUT LIBRARY/NAME...` - Set the confidence screen's stage layout from each doc's
   first slide, or stop setting it.
-- `bin/cleanup CLEANUP.json` - After an event: take `macros` off the listed docs and delete the `delete` docs, keeping one
+- `bin/presentation background FROM-DOC LIBRARY/NAME...` - Copy the art on `FROM-DOC`'s first slide onto each doc's first
+  slide, replacing any art there.
+- `bin/cleanup CLEANUP.json` - After an event: take `macros` and `backgrounds` off the listed docs and delete the `delete` docs, keeping one
   that a playlist other than `playlist` uses. Lists live in `cleanups/`. Run it inside `bin/propres cycle`.
 - `bin/presentation write SPEC.json` - Rebuild each of the spec's docs (they must already exist) from its groups and
   arrangements. An arrangement that only repeats the groups in order is refused: use `"arrangements": []`. Scripture slides are copies of their theme slide with the verse in `Scripture` and `Reference`, image
