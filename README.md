@@ -36,7 +36,8 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
 - `bin/propres status | close | open | cycle COMMAND...` - Drive the app for unattended writers. `status` prints whether it's
   running and which rows still hold edits not shared yet. `close` waits for every row to sync, quits, answers only the
   "Are you sure you want to quit ProPresenter?" prompt and waits for the app to exit; any other dialog exits 2 with its
-  text. `open` launches it and waits until nothing is pending and the store has stopped changing. `cycle` opens to sync
+  text. `open` launches it, waits until nothing is pending and the store has stopped changing, then hides it (an app
+  that was already open is left alone). `cycle` opens to sync
   down, closes, runs `COMMAND`, then reopens to sync it up. Needs Accessibility access for System Events
 
 - `bin/notes-text FILE` - Sermon notes as plain text. `.docx` through `textutil`, `.pdf` through PDFKit, `.pages` by
@@ -55,7 +56,8 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
 
 - `bin/presentation write SPEC.json` - Rebuild each of the spec's docs (they must already exist) from its groups and
   arrangements. Scripture slides are copies of their theme slide with the verse in `Scripture` and `Reference`, image
-  files are imported into `Media/Assets` and `media-ref`s must already be there. Run it before `bin/playlist`, which
+  files are imported into `Media/Assets` and `media-ref`s must already be there. An image with `"background": true`
+  goes on the background layer, so it clears a verse in looks that hide slide content. Run it before `bin/playlist`, which
   pins the arrangements it makes. Each doc gets a stamp (plan, input hash, outline hash) in
   `~/.local/state/propresutils/stamps.json` (`PROPRES_STAMPS` overrides): rebuilding for the same plan after the doc
   was edited exits 3 instead of overwriting it, a new plan overwrites last week's
@@ -79,7 +81,8 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   name exists. Each slot goes under the template header it names: onto the template's own item for that doc, else the
   next placeholder, else the end of the section. A header the template repeats only takes slots up to its placeholders.
   A doc that doesn't exist is left out and an arrangement that doesn't exist is left unset; both are listed under
-  `missing`. `bin/playlist arrangements LIBRARY/NAME [--pco NAME]` lists a doc's arrangements, and with `--pco` picks
+  `missing`. With `"template": null` (a special event) the slots' own names become the headers, in slot order, colored
+  like a template header of the same name or else the first one. `bin/playlist arrangements LIBRARY/NAME [--pco NAME]` lists a doc's arrangements, and with `--pco` picks
   the one whose `vN` token matches exactly (`v1` → `v1 - …`, never `v1.1`), or none when it isn't the only one.
   `bin/playlist song TITLE [--pco NAME] [--library LIBRARY]` finds the docs named `TITLE - …` in `Global Songs`,
   ignoring case and punctuation, then parentheticals (`Firm Foundation (He Wont)`) when nothing matched; with exactly

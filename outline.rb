@@ -76,7 +76,7 @@ module Outline
   end
 
   def playlist(playlist)
-    ["playlist #{playlist["name"].inspect} from #{playlist["template"]}"] +
+    ["playlist #{playlist["name"].inspect} from #{playlist["template"] || "its slots"}"] +
       playlist["slots"].map { |s| "  #{s["slot"]}: #{s["doc"]} [#{s["arrangement"] || "no arrangement"}]" }
   end
 end

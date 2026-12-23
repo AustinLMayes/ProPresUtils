@@ -118,6 +118,17 @@ class PresentationTest < Minitest::Test
     assert_equal({"height" => 4.0, "width" => 4.0}, element.dig("TypeProperties", "image", "drawing", "natural_size"))
   end
 
+  def test_a_background_image_goes_on_the_background_layer
+    slide = @spec["docs"][0]["groups"].flat_map { |g| g["slides"] }.find { |s| s["kind"] == "image" }
+    slide["background"] = true
+    write
+
+    layers = doc["cues"].values.flat_map { |cue| cue["actions"] }.select { |a| a.dig("ActionTypeData", "__tag") == "media" }
+      .to_h { |a| [Outline.media_name(a), a.dig("ActionTypeData", "media", "layer_type")] }
+    assert_equal 0, layers[slide["file"]]
+    assert_equal 1, layers[(images - [slide["file"]]).last]
+  end
+
   def test_rewriting_the_same_spec_changes_nothing
     write
     before = doc

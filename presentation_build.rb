@@ -107,7 +107,7 @@ module PresentationBuild
     path = slide["kind"] == "image" ? media.import(slide["file"]) : media.existing(slide["asset"])
     cue = ProStore.blank_cue
     cue["actions"][0]["label"]["text"] = File.basename(path)
-    cue["actions"] << ProStore.media_action(path, media.asset_id(path), *media.size(path))
+    cue["actions"] << ProStore.media_action(path, media.asset_id(path), *media.size(path), layer: slide["background"] ? 0 : 1)
     cue
   end
 

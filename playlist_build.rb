@@ -9,7 +9,8 @@ module PlaylistBuild
   module_function
 
   def write(spec)
-    template = ProStore.read("PlaylistTemplates")["templates"].find { |t| t["name"] == spec["template"] }
+    templates = ProStore.read("PlaylistTemplates")["templates"]
+    template = spec["template"] ? templates.find { |t| t["name"] == spec["template"] } : from_slots(templates, spec["slots"])
     raise Refused, "no playlist template #{spec["template"].inspect}" unless template
     arrangements = spec["slots"].map { |slot| slot["doc"] }.uniq.to_h { |doc| [doc, arrangements_of(doc)] }
     built = items(template, spec["slots"], arrangements)
@@ -18,6 +19,15 @@ module PlaylistBuild
       changed = c
     end
     {"playlist" => spec["name"], "changed" => changed, "missing" => built[:missing]}
+  end
+
+  def from_slots(templates, slots)
+    headers = templates.flat_map { |t| t["playlist_items"] }.select { |item| header?(item) }
+    raise Refused, "no template has a header to copy" if headers.empty?
+    items = slots.map { |slot| slot["slot"] }.uniq.map do |name|
+      (headers.find { |header| header["name"] == name } || headers.first).merge("name" => name)
+    end
+    {"playlist_items" => items}
   end
 
   def arrangements_of(doc)

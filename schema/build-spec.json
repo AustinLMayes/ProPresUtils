@@ -60,7 +60,8 @@
       "additionalProperties": false,
       "properties": {
         "kind": {"const": "image"},
-        "file": {"type": "string"}
+        "file": {"type": "string"},
+        "background": {"const": true}
       }
     },
     "scripture": {
@@ -98,7 +99,7 @@
       "additionalProperties": false,
       "properties": {
         "name": {"type": "string"},
-        "template": {"type": "string"},
+        "template": {"type": ["string", "null"]},
         "slots": {"type": "array", "items": {"$ref": "#/$defs/slot"}}
       }
     },
