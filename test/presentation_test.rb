@@ -48,6 +48,10 @@ class PresentationTest < Minitest::Test
     _, err, status = TestStore.build(@db, [
       {kind: "Presentation", path: SERMON, value: sermon["value"], trees: %w[cue_group_placements]},
       {kind: "Theme", path: theme["path"], value: theme["value"]},
+      {kind: "PlaylistLibrary", trees: %w[playlists], value: {playlists: [
+        playlist_node("Event", "Utility/Alpha", "Utility/CFC"), playlist_node("01 Sunday Standard", "Utility/CFC")]}},
+      {kind: "Presentation", path: "Utility/Alpha", value: {name: ""}},
+      {kind: "Presentation", path: "Utility/CFC", value: {name: ""}},
       {kind: "Stage", value: {layouts: [{uuid: "S1", name: "Current"}, {uuid: "S2", name: "Current-Next"}]}},
       {kind: "Macros", value: {macro_collections: [{uuid: "L", name: "LOOKS", macros: [{uuid: "M1", name: "LOOK - Lyrics", actions: [
         {ActionTypeData: {__tag: "stage", stage: {stage_screen_assignments: [{screen: {parameter_name: "CONF", parameter_uuid: "C1"}}]}}}]},
@@ -55,6 +59,14 @@ class PresentationTest < Minitest::Test
       {kind: "LibraryData", value: {rootLibrary: {ChildType: {libraryChildren: {libraries: [library("Utility", "Alpha", "CFC")]}}}}}
     ])
     assert status.success?, err
+  end
+
+  def playlist_node(name, *docs)
+    items = docs.map do |doc|
+      {meta: {name: doc, Kind: {__tag: "item", item: {ItemType: {__tag: "presentation", presentation: {
+        document_path: file_url("Libraries/#{doc}.pro")}}}}}, children: []}
+    end
+    {meta: {name: name, Kind: {__tag: "playlist", playlist: {}}}, children: items}
   end
 
   def library(name, *docs)
@@ -160,6 +172,25 @@ class PresentationTest < Minitest::Test
 
     assert macro("--remove", "LOOK - MIRROR Lyrics", SERMON)[2].success?
     assert_equal clean, outline
+  end
+
+  def test_cleanup_takes_macros_off_and_keeps_a_doc_another_playlist_uses
+    write
+    assert macro("LOOK - Lyrics", SERMON)[2].success?
+    list = File.join(@dir, "cleanup.json")
+    cleanup = lambda do |*docs|
+      File.write(list, JSON.generate({playlist: "Event", macros: {"LOOK - Lyrics" => [SERMON]}, delete: docs}))
+      Open3.capture3(env, File.join(ROOT, "bin/cleanup"), list)
+    end
+
+    out, err, status = cleanup.call("Utility/Alpha", "Utility/CFC", "Utility/Gone")
+    refute status.success?
+    assert_includes err, "another playlist uses them: Utility/CFC"
+    assert_equal ["Utility/Alpha"], JSON.parse(out)["deleted"]
+    assert_empty first_slide_macros
+    assert_empty pro_store("read", "Utility/Alpha")
+    refute_empty pro_store("read", "Utility/CFC")
+    assert cleanup.call("Utility/Alpha")[2].success?
   end
 
   def test_stage_sets_the_confidence_layout_beside_a_macro

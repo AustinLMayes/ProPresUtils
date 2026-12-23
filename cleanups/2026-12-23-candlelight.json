@@ -1,0 +1,13 @@
+{
+  "playlist": "Christmas Candlelight Service",
+  "macros": {
+    "LOOK - MIRROR Lyrics": [
+      "Global Songs/Oh Come All Ye Faithfull",
+      "Global Songs/You Are Jireh - GPC Worship",
+      "Global Songs/Away In A Manger",
+      "Global Songs/Silent Night - Christmas",
+      "Global Songs/Joy To The World - Joy Of The Lord - Maverick City Music"
+    ]
+  },
+  "delete": ["Utility/Candlelight - Luke 2", "Utility/Candlelight - Candle Lighting", "Utility/ZZ Delete Test"]
+}

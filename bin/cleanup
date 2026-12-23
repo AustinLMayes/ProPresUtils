@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+require 'json'
+require_relative '../presentation_cleanup'
+
+abort "usage: bin/cleanup CLEANUP.json (exit 1: a doc was kept, another playlist uses it)" unless ARGV.size == 1
+
+result = PresentationCleanup.run(JSON.parse(File.read(ARGV[0])))
+puts JSON.pretty_generate(result)
+abort "kept, another playlist uses them: #{result["kept"].join(", ")}" if result["kept"].any?
