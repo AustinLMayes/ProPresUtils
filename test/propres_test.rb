@@ -27,6 +27,7 @@ class PropresTest < Minitest::Test
       case script
       when Propres::QUIT then @calls << :quit; @asked = true; ""
       when Propres::DIALOG then @asked ? @dialog : ""
+      when Propres::HIDE then @calls << :hide; ""
       when Propres::CLICK_OK then @calls << :ok; @running = !@quits; ""
       else raise "unexpected script #{script}"
       end
@@ -100,7 +101,7 @@ class PropresTest < Minitest::Test
   def test_open_launches_and_waits_for_written_rows_to_sync
     system = FakeSystem.new(running: false, states: [state(1, OURS), state(1, OURS), state(2), state(2)])
     app(system).open
-    assert_equal [:launch], system.calls
+    assert_equal [:launch, :hide], system.calls
     assert_empty system.sync_state["pending"]
     assert_operator system.now, :>=, 20
   end
@@ -109,19 +110,20 @@ class PropresTest < Minitest::Test
     system = FakeSystem.new(running: true, states: [state(1), state(2), state(3), state(4), state(4)])
     app(system).open
     assert_operator system.now, :>=, 25
+    assert_empty system.calls
   end
 
   def test_cycle_syncs_down_closes_runs_and_reopens
     system = FakeSystem.new(running: false, states: [state(1)])
     app(system).cycle(["bin/build", "spec.json"])
-    assert_equal [:launch, :quit, :ok, ["bin/build", "spec.json"], :launch], system.calls
+    assert_equal [:launch, :hide, :quit, :ok, ["bin/build", "spec.json"], :launch, :hide], system.calls
   end
 
   def test_cycle_reopens_when_the_command_fails
     system = FakeSystem.new(running: true, states: [state(1)])
     error = assert_raises(Propres::Failed) { app(system).cycle(["false"]) }
     assert_includes error.message, "false"
-    assert_equal [:quit, :ok, ["false"], :launch], system.calls
+    assert_equal [:quit, :ok, ["false"], :launch, :hide], system.calls
     assert system.running
   end
 

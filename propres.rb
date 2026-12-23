@@ -29,6 +29,8 @@ module Propres
     end tell
   APPLESCRIPT
 
+  HIDE = 'tell application "System Events" to set visible of process "ProPresenter" to false'
+
   class Failed < StandardError
     attr_reader :code
 
@@ -94,11 +96,13 @@ module Propres
     end
 
     def open
-      unless @system.running?
+      launched = !@system.running?
+      if launched
         @system.launch
         wait(@open_wait, "ProPresenter didn't start") { @system.running? }
       end
       wait_synced(@open_wait)
+      @system.osascript(HIDE) if launched
       "open, synced"
     end
 
