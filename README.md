@@ -64,10 +64,11 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
 - `bin/presentation rename RENAMES.json` - Rename or move docs from a `{"LIBRARY/OLD": "LIBRARY/NEW"}` file, and repoint the
   playlists that use them. The new doc starts a fresh edit history.
 - `bin/presentation delete LIBRARY/NAME...` - Remove docs from their library. All or none when one doesn't exist.
-- `bin/presentation macro [--remove] MACRO LIBRARY/NAME...` - Put a macro on each doc's first slide, replacing one from
-  the same collection (`LOOKS`), or take it off.
-- `bin/presentation stage [--remove] LAYOUT LIBRARY/NAME...` - Set the confidence screen's stage layout from each doc's
-  first slide, or stop setting it.
+- `bin/presentation macro [--remove] [--slide N] MACRO LIBRARY/NAME...` - Put a macro on each doc's first slide, replacing
+  one from the same collection (`LOOKS`), or take it off. `--slide N` uses slide N instead, counted from 1 in group order;
+  a doc without that many slides is refused.
+- `bin/presentation stage [--remove] [--slide N] LAYOUT LIBRARY/NAME...` - Set the confidence screen's stage layout from
+  each doc's first slide (or slide N), or stop setting it.
 - `bin/presentation background FROM-DOC LIBRARY/NAME...` - Copy the art on `FROM-DOC`'s first slide onto each doc's first
   slide, replacing any art there.
 - `bin/cleanup CLEANUP.json` - After an event: take `macros` and `backgrounds` off the listed docs and delete the `delete` docs, keeping one

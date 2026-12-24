@@ -3,31 +3,31 @@ require_relative 'presentation_build'
 module PresentationMacro
   module_function
 
-  def add(name, docs)
+  def add(name, docs, slide: 1)
     macro = find(name)
-    change(docs) do |actions|
+    change(docs, slide) do |actions|
       next actions if actions.any? { |action| uuid(action) == macro["parameter_uuid"] }
       actions.reject { |action| collection(action) == macro["parent_collection"]["parameter_uuid"] } + [action(macro)]
     end
   end
 
-  def remove(name, docs)
+  def remove(name, docs, slide: 1)
     macro = find(name)
-    change(docs) { |actions| actions.reject { |action| uuid(action) == macro["parameter_uuid"] } }
+    change(docs, slide) { |actions| actions.reject { |action| uuid(action) == macro["parameter_uuid"] } }
   end
 
-  def add_stage(name, docs)
+  def add_stage(name, docs, slide: 1)
     layout = ProStore.read("Stage")["layouts"].find { |l| l["name"] == name } or
       raise PresentationBuild::Refused, "no stage layout #{name.inspect}"
     assignment = {"screen" => confidence_screen, "layout" => {"parameter_name" => name, "parameter_uuid" => layout["uuid"]}}
-    change(docs) do |actions|
+    change(docs, slide) do |actions|
       next actions if actions.any? { |action| layouts(action).include?(layout["uuid"]) }
       actions.reject { |action| stage(action) } + [stage_action(assignment)]
     end
   end
 
-  def remove_stage(name, docs)
-    change(docs) do |actions|
+  def remove_stage(name, docs, slide: 1)
+    change(docs, slide) do |actions|
       actions.reject { |action| assignments(action).any? { |a| a.dig("layout", "parameter_name") == name } }
     end
   end
@@ -58,10 +58,10 @@ module PresentationMacro
       raise PresentationBuild::Refused, "no macro sets the CONF screen, can't tell its id"
   end
 
-  def change(docs)
+  def change(docs, slide = 1)
     updated = docs.to_h do |path|
       pres = PresentationBuild.presentation(path)
-      cue = first_cue(pres) or raise PresentationBuild::Refused, "#{path} has no slides"
+      cue = cue(pres, slide) or raise PresentationBuild::Refused, "#{path} has no slide #{slide}"
       cue["actions"] = yield cue["actions"]
       [path, pres]
     end
@@ -71,7 +71,12 @@ module PresentationMacro
   end
 
   def first_cue(pres)
-    pres["cues"][ProStore.groups(pres).flat_map { |group| ProStore.cue_ids(group) }.first]
+    cue(pres, 1)
+  end
+
+  def cue(pres, slide)
+    return unless slide.is_a?(Integer) && slide >= 1
+    pres["cues"][ProStore.groups(pres).flat_map { |group| ProStore.cue_ids(group) }[slide - 1]]
   end
 
   def find(name)

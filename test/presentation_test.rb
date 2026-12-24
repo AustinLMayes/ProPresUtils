@@ -314,6 +314,37 @@ class PresentationTest < Minitest::Test
     assert_equal clean, outline
   end
 
+  def slide_actions(number)
+    pres = doc
+    pres["cues"][ProStore.groups(pres).flat_map { |group| ProStore.cue_ids(group) }[number - 1]]["actions"]
+  end
+
+  def test_slide_puts_a_macro_and_a_stage_layout_on_a_later_slide
+    write
+    clean = outline
+    first = slide_actions(1)
+    stage = ->(*args) { Open3.capture3(env, File.join(ROOT, "bin/presentation"), "stage", *args) }
+    _, err, status = macro("--slide", "2", "LOOK - Lyrics", SERMON)
+    assert status.success?, err
+    assert stage.call("--slide", "2", "Current", SERMON)[2].success?
+
+    assert_equal first, slide_actions(1)
+    second = slide_actions(2)
+    assert_equal ["LOOK - Lyrics"], second.filter_map { |action| action.dig("ActionTypeData", "macro", "identification", "parameter_name") }
+    assert_equal [["Current"]], second.filter_map { |action| action.dig("ActionTypeData", "stage", "stage_screen_assignments")&.map { |a| a.dig("layout", "parameter_name") } }
+
+    assert stage.call("--remove", "--slide", "2", "Current", SERMON)[2].success?
+    assert macro("--remove", "--slide", "2", "LOOK - Lyrics", SERMON)[2].success?
+    assert_equal clean, outline
+
+    %w[999 0 two].each do |number|
+      _, err, status = macro("--slide", number, "LOOK - Lyrics", SERMON)
+      refute status.success?, number
+      assert_includes err, "slide"
+    end
+    assert_equal clean, outline
+  end
+
   def test_an_unknown_macro_is_refused
     _, err, status = macro("LOOK - Nope", SERMON)
     refute status.success?
