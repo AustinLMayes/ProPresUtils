@@ -30,11 +30,14 @@ class PlaylistTest < Minitest::Test
     JSON.parse(File.read(File.join(FIXTURES, "playlists/PlaylistTemplates.json")))
   end
 
-  def build_store(templates: self.templates)
+  def hand_built_library
+    JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/PlaylistLibrary.json")))
+  end
+
+  def build_store(templates: self.templates, library: hand_built_library)
     rows = [
       {kind: "PlaylistTemplates", value: templates},
-      {kind: "PlaylistLibrary", value: JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/PlaylistLibrary.json"))),
-       trees: %w[playlists live_video_playlist_nodes]}
+      {kind: "PlaylistLibrary", value: library, trees: %w[playlists live_video_playlist_nodes]}
     ] + @arrangements.map { |path, arrs| {kind: "Presentation", path: path, value: {name: File.basename(path), arrangements: arrs}} }
     _, err, status = TestStore.build(@db, rows)
     assert status.success?, err
@@ -99,6 +102,16 @@ class PlaylistTest < Minitest::Test
 
     assert_equal [["PLAYLIST", ["01 Sunday Standard", "Christmas for Christ Sunday"]]],
                  library["playlists"].map { |group| [group["meta"]["name"], group["children"].map { |n| n["meta"]["name"] }] }
+  end
+
+  def test_writes_into_a_library_with_no_playlists_left
+    emptied = hand_built_library
+    hand_built = emptied["playlists"].flat_map { |group| group["children"] }.find { |node| node["meta"]["name"] == "01 Sunday Standard" }
+    emptied["playlists"].each { |group| group["children"] = [] }
+    build_store(library: emptied)
+
+    assert write(@spec["playlist"])["changed"]
+    assert_equal hand_built["children"].map { |node| node["meta"]["name"] }, items("Christmas for Christ Sunday").map(&:first)
   end
 
   def test_rewriting_the_same_spec_changes_nothing

@@ -26,8 +26,10 @@ WORKSPACES = os.path.expanduser("~/Library/Application Support/RenewedVision/Pro
 UUID_KEY = re.compile(r"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$", re.I)
 CONTAINERS = {"Map": LoroMap, "MovableList": LoroMovableList, "Tree": LoroTree}
 WRITER = "pro_store"
-TEMPLATE_ITEM = "root/templates/[]/playlist_items/[]/ItemType"
-LIBRARY_ITEM = "root/playlists/<node>/meta/Kind/item/ItemType"
+TEMPLATE_ITEM = "root/templates/[]/playlist_items/[]"
+LIBRARY_ITEM = "root/playlists/<node>/meta/Kind/item"
+LIBRARY_NODE = "root/playlists/<node>/meta"
+LIVE_VIDEO_NODE = "root/live_video_playlist_nodes/<node>/meta"
 LIBRARIES = "root/rootLibrary/ChildType/libraryChildren/libraries"
 NEVER_SHARED = 2
 BLANK_PRESENTATION = {
@@ -160,12 +162,16 @@ class Schema:
             for (snapshot,) in self.db.execute("select snapshot from workspace_streams where kind = ?", (self.kind,)):
                 self._walk(load(snapshot).get_map("root"), "root")
             if self.kind == "PlaylistLibrary":
+                self._borrow(self.types, LIVE_VIDEO_NODE, LIBRARY_NODE)
                 templates = Schema(self.db, "PlaylistTemplates")
                 templates.at("root")
-                for path, types in templates.types.items():
-                    if path.startswith(TEMPLATE_ITEM):
-                        self.types[LIBRARY_ITEM + path.removeprefix(TEMPLATE_ITEM)] |= types
+                self._borrow(templates.types, TEMPLATE_ITEM, LIBRARY_ITEM)
         return self.types.get(path, set())
+
+    def _borrow(self, types, prefix, onto):
+        for known, kinds in list(types.items()):
+            if known.startswith(prefix):
+                self.types[onto + known.removeprefix(prefix)] |= kinds
 
     def container(self, path):
         return next((t for t in self.at(path) if t in CONTAINERS), None)
