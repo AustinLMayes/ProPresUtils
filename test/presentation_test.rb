@@ -473,6 +473,18 @@ class PresentationTest < Minitest::Test
                  elements.map { |e| e.dig("element", "text", "attributes", "custom_attributes") }
   end
 
+  def test_a_scripture_block_fades_in_then_cuts_between_its_verses
+    write
+    built = doc
+    transitions = ProStore.groups(built).to_h do |node|
+      [ProStore.group_name(node), ProStore.cue_ids(node).map { |id| ProStore.slide(built["cues"][id]["actions"][0])["transition"]&.dig("effect", "name") }]
+    end
+
+    assert_equal [nil, *["Cut"] * 8], transitions["Luke 1:30-38"]
+    assert_equal [nil], transitions["Title"]
+    assert_equal [nil], transitions["Blank"]
+  end
+
   def test_images_are_imported_and_reuse_the_theme_background_asset
     result = write
 

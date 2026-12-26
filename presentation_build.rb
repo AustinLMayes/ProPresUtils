@@ -80,7 +80,7 @@ module PresentationBuild
       node = ProStore.group_node(group["name"], nil, nil)
       node["meta"]["uuid"] = uuid(path, "group", group["name"])
       group["slides"].each_with_index do |slide, i|
-        cue = reseed(cue(slide, group["theme"], themes, media), uuid(path, "cue", group["name"], i, JSON.generate(slide)))
+        cue = reseed(cue(slide, group["theme"], themes, media, cut: i > 0), uuid(path, "cue", group["name"], i, JSON.generate(slide)))
         cues[cue["uuid"]] = cue
         node["children"] << ProStore.cue_node(cue["uuid"])
       end
@@ -102,8 +102,8 @@ module PresentationBuild
     node.merge("id" => old["id"])
   end
 
-  def cue(slide, theme_name, themes, media)
-    return scripture_cue(slide, themes[theme_name] || raise(Refused, "no theme slide #{theme_name.inspect}")) if slide["kind"] == "scripture"
+  def cue(slide, theme_name, themes, media, cut: false)
+    return scripture_cue(slide, themes[theme_name] || raise(Refused, "no theme slide #{theme_name.inspect}"), cut: cut) if slide["kind"] == "scripture"
     path = slide["kind"] == "image" ? media.import(slide["file"]) : media.existing(slide["asset"])
     cue = ProStore.blank_cue
     cue["actions"][0]["label"]["text"] = File.basename(path)
@@ -111,13 +111,14 @@ module PresentationBuild
     cue
   end
 
-  def scripture_cue(slide, theme)
+  def scripture_cue(slide, theme, cut: false)
     base = ProStore.deep_copy(theme["base_slide"])
     retext(element(base, "Scripture", theme), slide["text"])
     retext(element(base, "Reference", theme), slide["reference"])
     cue = ProStore.blank_cue
     cue["actions"][0]["label"]["text"] = slide["reference"]
     ProStore.slide(cue["actions"][0])["base_slide"] = base
+    ProStore.slide(cue["actions"][0])["transition"] = ProStore.cut_transition if cut
     cue["actions"] += ProStore.deep_copy(theme["actions"])
     cue
   end
