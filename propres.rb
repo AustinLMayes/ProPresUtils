@@ -59,6 +59,7 @@ module Propres
   APPLESCRIPT
 
   HIDE = 'tell application "System Events" to set visible of process "ProPresenter" to false'
+  FRONTMOST = 'tell application "System Events" to get name of first process whose frontmost is true'
 
   class Failed < StandardError
     attr_reader :code
@@ -141,15 +142,21 @@ module Propres
     end
 
     def cycle(command)
+      in_use = in_use?
       open
       close
       ok = @system.run(command)
       open
-      raise Failed, "#{command.join(" ")} failed" unless ok
-      "done"
+      finish = in_use ? "left open, it was frontmost when the job started" : close
+      raise Failed, "#{command.join(" ")} failed, ProPresenter #{finish}" unless ok
+      "done, ProPresenter #{finish}"
     end
 
     private
+
+    def in_use?
+      @system.running? && !@system.screen_locked? && @system.osascript(FRONTMOST) == "ProPresenter"
+    end
 
     def force_quit
       screen = describe_screen

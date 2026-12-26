@@ -9,8 +9,10 @@ class PropresTest < Minitest::Test
     attr_reader :calls, :now
     attr_accessor :running, :states, :dialog
 
-    def initialize(running:, states:, dialog: Propres::QUIT_PROMPT, role: "AXDialog", quits: true, dies_on: %w[TERM KILL])
+    def initialize(running:, states:, dialog: Propres::QUIT_PROMPT, role: "AXDialog", quits: true, dies_on: %w[TERM KILL],
+                   locked: true, frontmost: "Safari", written: nil)
       @running, @states, @dialog, @role, @quits, @dies_on = running, states, dialog, role, quits, dies_on
+      @locked, @frontmost, @written = locked, frontmost, written
       @calls = []
       @now = 0
     end
@@ -21,7 +23,7 @@ class PropresTest < Minitest::Test
     end
 
     def screen_locked?
-      true
+      @locked
     end
 
     def running?
@@ -37,6 +39,7 @@ class PropresTest < Minitest::Test
       when Propres::QUIT then @calls << :quit; @asked = true; ""
       when Propres::DIALOG then @asked ? "#{@role}\t\t#{@dialog}" : ""
       when Propres::HIDE then @calls << :hide; ""
+      when Propres::FRONTMOST then @running ? @frontmost : "Finder"
       when Propres::CLICK_OK then @calls << :ok; @running = !@quits; ""
       else raise "unexpected script #{script}"
       end
@@ -49,6 +52,7 @@ class PropresTest < Minitest::Test
 
     def run(command)
       @calls << command
+      @states = @written if @written
       command != ["false"]
     end
 
@@ -147,18 +151,55 @@ class PropresTest < Minitest::Test
     assert_empty system.calls
   end
 
-  def test_cycle_syncs_down_closes_runs_and_reopens
+  def test_cycle_syncs_down_closes_runs_reopens_and_closes_again
     system = FakeSystem.new(running: false, states: [state(1)])
-    app(system).cycle(["bin/build", "spec.json"])
-    assert_equal [:launch, :hide, :quit, :ok, ["bin/build", "spec.json"], :launch, :hide], system.calls
+    assert_equal "done, ProPresenter closed", app(system).cycle(["bin/build", "spec.json"])
+    assert_equal [:launch, :hide, :quit, :ok, ["bin/build", "spec.json"], :launch, :hide, :quit, :ok], system.calls
+    refute system.running
   end
 
-  def test_cycle_reopens_when_the_command_fails
+  def test_cycle_closes_only_once_the_write_has_synced
+    written = [state(5, OURS), state(5, OURS), state(5, OURS), state(6), state(6)]
+    system = FakeSystem.new(running: false, states: [state(1)], written: written)
+    app(system).cycle(["bin/build"])
+    assert_equal [:quit, :ok], system.calls.last(2)
+    assert_empty system.sync_state["pending"]
+    refute system.running
+  end
+
+  def test_cycle_stays_open_when_the_write_never_syncs
+    system = FakeSystem.new(running: false, states: [state(1)], written: [state(5, OURS)])
+    error = assert_raises(Propres::Failed) { app(system).cycle(["bin/build"]) }
+    assert_includes error.message, "Service Elements/_SERMON - SUNDAY"
+    assert_equal [["bin/build"], :launch], system.calls.last(2)
+    assert system.running
+  end
+
+  def test_cycle_closes_an_app_left_open_in_the_background
+    system = FakeSystem.new(running: true, states: [state(1)], locked: false, frontmost: "Safari")
+    assert_equal "done, ProPresenter closed", app(system).cycle(["bin/build"])
+    refute system.running
+  end
+
+  def test_cycle_leaves_open_an_app_austin_was_using
+    system = FakeSystem.new(running: true, states: [state(1)], locked: false, frontmost: "ProPresenter")
+    assert_includes app(system).cycle(["bin/build"]), "left open"
+    assert_equal [:quit, :ok, ["bin/build"], :launch, :hide], system.calls
+    assert system.running
+  end
+
+  def test_cycle_closes_an_app_frontmost_behind_a_locked_screen
+    system = FakeSystem.new(running: true, states: [state(1)], locked: true, frontmost: "ProPresenter")
+    assert_equal "done, ProPresenter closed", app(system).cycle(["bin/build"])
+    refute system.running
+  end
+
+  def test_cycle_reopens_to_sync_then_closes_when_the_command_fails
     system = FakeSystem.new(running: true, states: [state(1)])
     error = assert_raises(Propres::Failed) { app(system).cycle(["false"]) }
-    assert_includes error.message, "false"
-    assert_equal [:quit, :ok, ["false"], :launch, :hide], system.calls
-    assert system.running
+    assert_equal "false failed, ProPresenter closed", error.message
+    assert_equal [:quit, :ok, ["false"], :launch, :hide, :quit, :ok], system.calls
+    refute system.running
   end
 
   def test_cycle_never_runs_after_a_dialog_it_cannot_answer

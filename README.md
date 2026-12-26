@@ -45,7 +45,9 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   any other dialog exits 2 with its text. An app that's still up after the wait gets SIGTERM, then SIGKILL, but only
   while nothing is pending; otherwise it exits 1 naming the unsynced rows and what's on screen. `open` launches it, waits until nothing is pending and the store has stopped changing, then hides it (an app
   that was already open is left alone). `cycle` opens to sync
-  down, closes, runs `COMMAND`, then reopens to sync it up. Needs Accessibility access for System Events
+  down, closes, runs `COMMAND`, reopens until the write has synced up, then closes again. It stays open only when it
+  was already the frontmost app on an unlocked screen when `cycle` started, or when the write never synced. Needs
+  Accessibility access for System Events
 
 - `bin/notes-text FILE` - Sermon notes as plain text. `.docx` through `textutil`, `.pdf` through PDFKit, `.pages` by
   exporting through Pages
