@@ -1,8 +1,10 @@
+require 'date'
 require 'json'
 require_relative 'pro_store'
 
 module PlaylistBuild
   TOKEN = /v\d+(?:\.\d+)*(?![\w.])/i
+  DATED = /\A(\d{1,2})\.(\d{1,2})\.(\d{2}) /
   UNSUNG = /\A(?:visual|spacer|blank|intro|turnaround|interlude|instrumental|ending|outro)\b|\A\z/
 
   class Refused < StandardError; end
@@ -22,13 +24,34 @@ module PlaylistBuild
     {"playlist" => spec["name"], "changed" => changed, "missing" => built[:missing]}
   end
 
-  def remove(names)
+  def remove(names, template_named: false)
+    templates = ProStore.read("PlaylistTemplates")["templates"].map { |t| t["name"] }
+    clashing = names & templates
+    if clashing.any? && !template_named
+      raise Refused, "#{clashing.map(&:inspect).join(", ")} shares a template's name; " \
+                     "pass --template-named to remove the playlist anyway (templates are never touched)"
+    end
     library = ProStore.deep_copy(ProStore.read("PlaylistLibrary"))
     missing = names.reject { |name| find_playlist(library["playlists"], name) }
     raise Refused, "no playlist #{missing.map(&:inspect).join(", ")}" if missing.any?
     drop(library["playlists"], names)
     ProStore.write([[nil, library]], kind: "PlaylistLibrary")
     {"removed" => names}
+  end
+
+  def past(before)
+    playlists(ProStore.read("PlaylistLibrary")["playlists"]).filter_map do |name|
+      month, day, year = name.match(DATED)&.captures&.map(&:to_i)
+      date = month && Date.valid_date?(2000 + year, month, day) && Date.new(2000 + year, month, day)
+      name if date && date < before
+    end
+  end
+
+  def playlists(nodes)
+    nodes.flat_map do |node|
+      own = node.dig("meta", "Kind", "__tag") == "playlist" ? [node.dig("meta", "name")] : []
+      own + playlists(node["children"])
+    end
   end
 
   def drop(nodes, names)

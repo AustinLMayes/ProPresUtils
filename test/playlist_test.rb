@@ -59,6 +59,10 @@ class PlaylistTest < Minitest::Test
     JSON.parse(out)["value"]
   end
 
+  def stored(kind)
+    Open3.capture3({"PROPRES_DB" => @db}, "sqlite3", @db, "select hex(snapshot) from workspace_streams where kind = '#{kind}'")[0]
+  end
+
   def playlist_node(name)
     library["playlists"].flat_map { |group| group["children"] }.find { |node| node["meta"]["name"] == name }
   end
@@ -122,9 +126,11 @@ class PlaylistTest < Minitest::Test
   def test_remove_drops_the_playlist_and_its_items
     build_store
     write(@spec["playlist"])
-    out, err, status = playlist("remove", "01 Sunday Standard")
+    templates_before = stored("PlaylistTemplates")
+    out, err, status = playlist("remove", "01 Sunday Standard", "--template-named")
 
     assert status.success?, err
+    assert_equal templates_before, stored("PlaylistTemplates")
     assert_equal({"removed" => ["01 Sunday Standard"]}, JSON.parse(out))
     assert_equal [["PLAYLIST", ["Christmas for Christ Sunday"]]],
                  library["playlists"].map { |group| [group["meta"]["name"], group["children"].map { |n| n["meta"]["name"] }] }
@@ -132,10 +138,31 @@ class PlaylistTest < Minitest::Test
     assert_equal ["PLAYLIST", "Christmas for Christ Sunday", *items("Christmas for Christ Sunday").map(&:first)].sort, left.sort
   end
 
+  def test_past_lists_only_dated_playlists_before_the_date
+    build_store
+    ["12.20.26 Sunday AM", "12.23.26 Wednesday", "12.27.26 Sunday AM", "Christmas Candlelight Service", "13.40.26 Typo"].each do |name|
+      write(@spec["playlist"].merge("name" => name))
+    end
+    out, err, status = playlist("past", "--before", "2026-12-23")
+
+    assert status.success?, err
+    assert_equal ["12.20.26 Sunday AM"], JSON.parse(out)
+  end
+
+  def test_remove_refuses_a_playlist_named_like_a_template_and_writes_nothing
+    build_store
+    before = [library, stored("PlaylistTemplates")]
+    _, err, status = playlist("remove", "01 Sunday Standard")
+
+    refute status.success?
+    assert_includes err, %("01 Sunday Standard" shares a template's name)
+    assert_equal before, [library, stored("PlaylistTemplates")]
+  end
+
   def test_remove_refuses_a_playlist_that_isnt_there_and_writes_nothing
     build_store
     before = library
-    _, err, status = playlist("remove", "01 Sunday Standard", "Sunday AM Service 2026-12-27")
+    _, err, status = playlist("remove", "01 Sunday Standard", "Sunday AM Service 2026-12-27", "--template-named")
 
     refute status.success?
     assert_includes err, %(no playlist "Sunday AM Service 2026-12-27")
