@@ -2,7 +2,7 @@
 require 'json'
 require_relative '../propres'
 
-USAGE = "usage: bin/propres status | close | open | cycle COMMAND [ARGS...]"
+USAGE = "usage: bin/propres status | close | open | cycle [--leave-open] COMMAND [ARGS...]"
 
 app = ARGV[0] == "cycle" ? Propres::App.new(quit_wait: 120, open_wait: 900) : Propres::App.new
 begin
@@ -11,8 +11,10 @@ begin
   when "close" then puts app.close
   when "open" then puts app.open
   when "cycle"
-    abort USAGE if ARGV.size < 2
-    puts app.cycle(ARGV.drop(1))
+    leave_open = ARGV[1] == "--leave-open"
+    command = ARGV.drop(leave_open ? 2 : 1)
+    abort USAGE if command.empty?
+    puts app.cycle(command, leave_open: leave_open)
   else abort USAGE
   end
 rescue Propres::Failed => e

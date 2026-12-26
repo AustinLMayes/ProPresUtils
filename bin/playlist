@@ -4,7 +4,7 @@ require 'optparse'
 require_relative '../build_spec'
 require_relative '../playlist_build'
 
-USAGE = "usage: bin/playlist write SPEC.json | bin/playlist remove NAME... [--template-named] | bin/playlist past --before YYYY-MM-DD | bin/playlist arrangements LIBRARY/NAME [--pco NAME] | " \
+USAGE = "usage: bin/playlist write SPEC.json | bin/playlist remove NAME... [--template-named] | bin/playlist rename OLD NEW | bin/playlist past --before YYYY-MM-DD | bin/playlist arrangements LIBRARY/NAME [--pco NAME] | " \
         "bin/playlist song TITLE [--pco NAME [--sequence 'Verse 1,Chorus 1,...']] [--library LIBRARY]"
 
 def arrangements(doc, pco, sequence)
@@ -33,7 +33,7 @@ OptionParser.new do |opts|
   opts.on("--template-named") { template_named = true }
   opts.on("--before DATE") { |date| before = Date.iso8601(date) }
 end.parse!
-abort USAGE unless verb == "past" ? before && ARGV.empty? : verb == "remove" ? ARGV.any? : ARGV.size == 1
+abort USAGE unless verb == "past" ? before && ARGV.empty? : verb == "remove" ? ARGV.any? : ARGV.size == (verb == "rename" ? 2 : 1)
 
 begin
   case verb
@@ -45,6 +45,8 @@ begin
     puts JSON.pretty_generate(PlaylistBuild.write(spec["playlist"]))
   when "remove"
     puts JSON.pretty_generate(PlaylistBuild.remove(ARGV, template_named: template_named))
+  when "rename"
+    puts JSON.pretty_generate(PlaylistBuild.rename(*ARGV))
   when "past"
     puts JSON.pretty_generate(PlaylistBuild.past(before))
   when "arrangements"

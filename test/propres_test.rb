@@ -188,6 +188,13 @@ class PropresTest < Minitest::Test
     assert system.running
   end
 
+  def test_cycle_leave_open_reopens_in_front_for_austin_to_check
+    system = FakeSystem.new(running: true, states: [state(1)], locked: true, frontmost: "Safari")
+    assert_equal "done, ProPresenter left open for you to check", app(system).cycle(["bin/build"], leave_open: true)
+    assert_equal [:quit, :ok, ["bin/build"], :launch], system.calls
+    assert system.running
+  end
+
   def test_cycle_closes_an_app_frontmost_behind_a_locked_screen
     system = FakeSystem.new(running: true, states: [state(1)], locked: true, frontmost: "ProPresenter")
     assert_equal "done, ProPresenter closed", app(system).cycle(["bin/build"])

@@ -130,24 +130,27 @@ module Propres
       force_quit
     end
 
-    def open
+    def open(hide: true)
       launched = !@system.running?
       if launched
         @system.launch
         wait(@open_wait, "ProPresenter didn't start") { @system.running? }
       end
       wait_synced(@open_wait)
-      @system.osascript(HIDE) if launched
+      @system.osascript(HIDE) if launched && hide
       "open, synced"
     end
 
-    def cycle(command)
+    def cycle(command, leave_open: false)
       in_use = in_use?
       open
       close
       ok = @system.run(command)
-      open
-      finish = in_use ? "left open, it was frontmost when the job started" : close
+      open(hide: !leave_open)
+      finish = if leave_open then "left open for you to check"
+               elsif in_use then "left open, it was frontmost when the job started"
+               else close
+               end
       raise Failed, "#{command.join(" ")} failed, ProPresenter #{finish}" unless ok
       "done, ProPresenter #{finish}"
     end

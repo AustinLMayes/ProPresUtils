@@ -39,6 +39,16 @@ module PlaylistBuild
     {"removed" => names}
   end
 
+  def rename(old, new)
+    library = ProStore.deep_copy(ProStore.read("PlaylistLibrary"))
+    node = find_playlist(library["playlists"], old) or raise Refused, "no playlist #{old.inspect}"
+    raise Refused, "#{new.inspect} is already a playlist" if find_playlist(library["playlists"], new)
+    raise Refused, "#{new.inspect} is a template's name" if ProStore.read("PlaylistTemplates")["templates"].any? { |t| t["name"] == new }
+    node["meta"]["name"] = new
+    ProStore.write([[nil, library]], kind: "PlaylistLibrary")
+    {"renamed" => old, "to" => new, "uuid" => node["meta"]["uuid"]}
+  end
+
   def past(before)
     playlists(ProStore.read("PlaylistLibrary")["playlists"]).filter_map do |name|
       month, day, year = name.match(DATED)&.captures&.map(&:to_i)

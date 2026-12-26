@@ -162,6 +162,33 @@ class PlaylistTest < Minitest::Test
     assert_equal ["12.20.26 Sunday AM"], JSON.parse(out)
   end
 
+  def test_rename_changes_only_the_name
+    build_store
+    write(@spec["playlist"].merge("name" => "Sunday AM Service 2026-12-27"))
+    before = playlist_node("Sunday AM Service 2026-12-27")
+    out, err, status = playlist("rename", "Sunday AM Service 2026-12-27", "Dec. 27th AM")
+
+    assert status.success?, err
+    assert_equal({"renamed" => "Sunday AM Service 2026-12-27", "to" => "Dec. 27th AM", "uuid" => before["meta"]["uuid"]}, JSON.parse(out))
+    assert_nil playlist_node("Sunday AM Service 2026-12-27")
+    after = playlist_node("Dec. 27th AM")
+    assert_equal before.merge("meta" => before["meta"].merge("name" => "Dec. 27th AM")), after
+  end
+
+  def test_rename_refuses_a_missing_playlist_a_taken_name_or_a_template_name_and_writes_nothing
+    build_store
+    write(@spec["playlist"])
+    before = [library, stored("PlaylistTemplates")]
+    {["Nope", "Dec. 27th"] => %(no playlist "Nope"),
+     ["Christmas for Christ Sunday", "01 Sunday Standard"] => %("01 Sunday Standard" is already a playlist),
+     ["Christmas for Christ Sunday", "02 Wednesday Standard"] => %("02 Wednesday Standard" is a template's name)}.each do |args, message|
+      _, err, status = playlist("rename", *args)
+      refute status.success?
+      assert_includes err, message
+    end
+    assert_equal before, [library, stored("PlaylistTemplates")]
+  end
+
   def test_remove_refuses_a_playlist_named_like_a_template_and_writes_nothing
     build_store
     before = [library, stored("PlaylistTemplates")]
