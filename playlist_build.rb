@@ -22,6 +22,20 @@ module PlaylistBuild
     {"playlist" => spec["name"], "changed" => changed, "missing" => built[:missing]}
   end
 
+  def remove(names)
+    library = ProStore.deep_copy(ProStore.read("PlaylistLibrary"))
+    missing = names.reject { |name| find_playlist(library["playlists"], name) }
+    raise Refused, "no playlist #{missing.map(&:inspect).join(", ")}" if missing.any?
+    drop(library["playlists"], names)
+    ProStore.write([[nil, library]], kind: "PlaylistLibrary")
+    {"removed" => names}
+  end
+
+  def drop(nodes, names)
+    nodes.reject! { |node| node.dig("meta", "Kind", "__tag") == "playlist" && names.include?(node.dig("meta", "name")) }
+    nodes.each { |node| drop(node["children"], names) }
+  end
+
   def from_slots(templates, slots)
     headers = templates.flat_map { |t| t["playlist_items"] }.select { |item| header?(item) }
     raise Refused, "no template has a header to copy" if headers.empty?

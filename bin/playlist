@@ -4,7 +4,7 @@ require 'optparse'
 require_relative '../build_spec'
 require_relative '../playlist_build'
 
-USAGE = "usage: bin/playlist write SPEC.json | bin/playlist arrangements LIBRARY/NAME [--pco NAME] | " \
+USAGE = "usage: bin/playlist write SPEC.json | bin/playlist remove NAME... | bin/playlist arrangements LIBRARY/NAME [--pco NAME] | " \
         "bin/playlist song TITLE [--pco NAME [--sequence 'Verse 1,Chorus 1,...']] [--library LIBRARY]"
 
 def arrangements(doc, pco, sequence)
@@ -29,7 +29,7 @@ OptionParser.new do |opts|
   opts.on("--sequence LIST", Array) { |list| sequence = list }
   opts.on("--library LIBRARY") { |name| library = name }
 end.parse!
-abort USAGE unless ARGV.size == 1
+abort USAGE unless verb == "remove" ? ARGV.any? : ARGV.size == 1
 
 begin
   case verb
@@ -39,6 +39,8 @@ begin
     abort errors.join("\n") unless errors.empty?
     abort "#{ARGV[0]} has no playlist" unless spec["playlist"]
     puts JSON.pretty_generate(PlaylistBuild.write(spec["playlist"]))
+  when "remove"
+    puts JSON.pretty_generate(PlaylistBuild.remove(ARGV))
   when "arrangements"
     puts JSON.pretty_generate(arrangements(ARGV[0], pco, sequence))
   when "song"

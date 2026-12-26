@@ -119,6 +119,29 @@ class PlaylistTest < Minitest::Test
     assert_includes names, ["What A God - SEU Worship", "presentation", "F334767F-0BDE-497D-9B0C-6F54F4F5E93C"]
   end
 
+  def test_remove_drops_the_playlist_and_its_items
+    build_store
+    write(@spec["playlist"])
+    out, err, status = playlist("remove", "01 Sunday Standard")
+
+    assert status.success?, err
+    assert_equal({"removed" => ["01 Sunday Standard"]}, JSON.parse(out))
+    assert_equal [["PLAYLIST", ["Christmas for Christ Sunday"]]],
+                 library["playlists"].map { |group| [group["meta"]["name"], group["children"].map { |n| n["meta"]["name"] }] }
+    left = TestStore.containers(@db, "PlaylistLibrary", "playlists").map(&:first)
+    assert_equal ["PLAYLIST", "Christmas for Christ Sunday", *items("Christmas for Christ Sunday").map(&:first)].sort, left.sort
+  end
+
+  def test_remove_refuses_a_playlist_that_isnt_there_and_writes_nothing
+    build_store
+    before = library
+    _, err, status = playlist("remove", "01 Sunday Standard", "Sunday AM Service 2026-12-27")
+
+    refute status.success?
+    assert_includes err, %(no playlist "Sunday AM Service 2026-12-27")
+    assert_equal before, library
+  end
+
   def test_slots_fill_placeholders_in_order
     build_store
     write({"name" => "Prayer Gathering", "template" => "03 Prayer Gathering", "slots" => [
