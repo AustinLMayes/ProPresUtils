@@ -13,6 +13,7 @@ class PlaylistTest < Minitest::Test
   def setup
     @dir = Dir.mktmpdir
     @db = File.join(@dir, "workspace-v1.sqlite3")
+    @ledger = File.join(@dir, "state/playlists.json")
     @spec = JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/build-spec.json")))
     @arrangements = JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/arrangements.json")))
     @arrangements["Service Elements/_SERMON - SUNDAY"] << {"uuid" => MAIN, "name" => "Main"}
@@ -44,7 +45,7 @@ class PlaylistTest < Minitest::Test
   end
 
   def playlist(*args)
-    Open3.capture3({"PROPRES_DB" => @db}, File.join(ROOT, "bin/playlist"), *args)
+    Open3.capture3({"PROPRES_DB" => @db, "PROPRES_PLAYLIST_LEDGER" => @ledger}, File.join(ROOT, "bin/playlist"), *args)
   end
 
   def write(playlist_spec)
@@ -151,43 +152,129 @@ class PlaylistTest < Minitest::Test
     assert_equal ["PLAYLIST", "Christmas for Christ Sunday", *items("Christmas for Christ Sunday").map(&:first)].sort, left.sort
   end
 
-  def test_past_lists_only_dated_playlists_before_the_date
-    build_store
-    ["12.20.26 Sunday AM", "12.23.26 Wednesday", "12.27.26 Sunday AM", "Christmas Candlelight Service", "13.40.26 Typo"].each do |name|
-      write(@spec["playlist"].merge("name" => name))
+  def ledger
+    JSON.parse(File.read(@ledger))
+  end
+
+  def run_ok(*args)
+    out, err, status = playlist(*args)
+    assert status.success?, err
+    JSON.parse(out)
+  end
+
+  def hand_made(*names)
+    library = hand_built_library
+    names.each_with_index do |name, i|
+      uuid = format("00000000-0000-4000-8000-%012d", i + 1)
+      library["playlists"][0]["children"] << {"meta" => {"uuid" => uuid, "name" => name,
+                                                          "Kind" => {"__tag" => "playlist", "playlist" => {"LinkData" => {"__tag" => nil}}}},
+                                              "children" => []}
     end
-    out, err, status = playlist("past", "--before", "2026-12-23")
-
-    assert status.success?, err
-    assert_equal ["12.20.26 Sunday AM"], JSON.parse(out)
+    library
   end
 
-  def test_rename_changes_only_the_name
+  def test_write_records_the_playlist_uuid_and_service_date_in_the_ledger
     build_store
-    write(@spec["playlist"].merge("name" => "Sunday AM Service 2026-12-27"))
-    before = playlist_node("Sunday AM Service 2026-12-27")
-    out, err, status = playlist("rename", "Sunday AM Service 2026-12-27", "Dec. 27th AM")
+    result = write(@spec["playlist"].merge("name" => "Sun. Dec. 20th"))
 
-    assert status.success?, err
-    assert_equal({"renamed" => "Sunday AM Service 2026-12-27", "to" => "Dec. 27th AM", "uuid" => before["meta"]["uuid"]}, JSON.parse(out))
-    assert_nil playlist_node("Sunday AM Service 2026-12-27")
-    after = playlist_node("Dec. 27th AM")
-    assert_equal before.merge("meta" => before["meta"].merge("name" => "Dec. 27th AM")), after
+    assert_equal playlist_node("Sun. Dec. 20th")["meta"]["uuid"], result["uuid"]
+    assert_equal [{"uuid" => result["uuid"], "name" => "Sun. Dec. 20th", "date" => "2026-12-20"}], ledger
   end
 
-  def test_rename_refuses_a_missing_playlist_a_taken_name_or_a_template_name_and_writes_nothing
-    build_store
-    write(@spec["playlist"])
+  def test_clear_removes_a_past_ledger_playlist_and_only_asks_about_a_same_named_one_it_never_made
+    build_store(library: hand_made("Sun. Dec. 20th"))
+    ours = write(@spec["playlist"].merge("name" => "Christmas for Christ Sunday"))["uuid"]
+    run_ok("rename", "Christmas for Christ Sunday", "Sun. Dec. 20th AM")
+    templates_before = stored("PlaylistTemplates")
+    result = run_ok("clear", "--before", "2026-12-23")
+
+    assert_equal [{"name" => "Sun. Dec. 20th AM", "uuid" => ours, "date" => "2026-12-20"}], result["removed"]
+    assert_equal [{"name" => "Sun. Dec. 20th", "uuid" => "00000000-0000-4000-8000-000000000001", "date" => "2026-12-20",
+                   "why" => "not in the ledger"}], result["ask"]
+    assert_nil playlist_node("Sun. Dec. 20th AM")
+    refute_nil playlist_node("Sun. Dec. 20th")
+    refute_nil playlist_node("01 Sunday Standard")
+    assert_equal templates_before, stored("PlaylistTemplates")
+    assert_empty ledger
+  end
+
+  def test_clear_never_removes_a_ledger_playlist_renamed_like_a_template
+    build_store(library: hand_made("02 Wednesday Standard"))
+    uuid = "00000000-0000-4000-8000-000000000001"
+    FileUtils.mkdir_p(File.dirname(@ledger))
+    File.write(@ledger, JSON.generate([{"uuid" => uuid, "name" => "Wed. Dec. 16th", "date" => "2026-12-16"}]))
     before = [library, stored("PlaylistTemplates")]
-    {["Nope", "Dec. 27th"] => %(no playlist "Nope"),
-     ["Christmas for Christ Sunday", "01 Sunday Standard"] => %("01 Sunday Standard" is already a playlist),
-     ["Christmas for Christ Sunday", "02 Wednesday Standard"] => %("02 Wednesday Standard" is a template's name)}.each do |args, message|
-      _, err, status = playlist("rename", *args)
-      refute status.success?
-      assert_includes err, message
-    end
+    result = run_ok("clear", "--before", "2026-12-23")
+
+    assert_empty result["removed"]
+    assert_equal [{"name" => "02 Wednesday Standard", "uuid" => uuid, "date" => "2026-12-16", "why" => "named like a template"}], result["ask"]
     assert_equal before, [library, stored("PlaylistTemplates")]
   end
+
+  def test_past_asks_about_every_dated_name_style_it_has_no_record_of_and_skips_upcoming_and_undated_ones
+    build_store(library: hand_made("12.20.26 Sunday AM", "Sun. Dec. 20th PM", "Dec. 20th", "Sunday AM Service 2026-12-20",
+                                   "Sun. Jan. 3rd", "12.27.26 Sunday AM", "Christmas Candlelight Service", "13.40.26 Typo"))
+    result = run_ok("past", "--before", "2026-12-23")
+
+    assert_empty result["remove"]
+    assert_equal ["12.20.26 Sunday AM", "Sun. Dec. 20th PM", "Dec. 20th", "Sunday AM Service 2026-12-20"], result["ask"].map { |r| r["name"] }
+    assert_equal ["2026-12-20"], result["ask"].map { |r| r["date"] }.uniq
+  end
+
+  def test_past_leaves_a_ledger_playlist_whose_service_hasnt_happened
+    build_store
+    write(@spec["playlist"].merge("name" => "Sun. Dec. 20th"))
+
+    assert_equal({"remove" => [], "ask" => []}, run_ok("past", "--before", "2026-12-20"))
+    assert_equal ["Sun. Dec. 20th"], run_ok("past", "--before", "2026-12-21")["remove"].map { |r| r["name"] }
+  end
+
+  def test_clear_with_nothing_due_writes_nothing
+    build_store
+    before = stored("PlaylistLibrary")
+
+    assert_equal({"removed" => [], "ask" => []}, run_ok("clear", "--before", "2026-12-23"))
+    assert_equal before, stored("PlaylistLibrary")
+  end
+
+  def test_record_backfills_an_existing_playlist_and_rename_keeps_the_ledger_in_step
+    build_store(library: hand_made("Sunday AM Service 2026-12-27"))
+    recorded = run_ok("record", "Sunday AM Service 2026-12-27", "--date", "2026-12-27")
+    run_ok("rename", "Sunday AM Service 2026-12-27", "Sun. Dec. 27th")
+
+    assert_equal "00000000-0000-4000-8000-000000000001", recorded["uuid"]
+    assert_equal [{"uuid" => recorded["uuid"], "name" => "Sun. Dec. 27th", "date" => "2026-12-27"}], ledger
+    _, err, status = playlist("record", "01 Sunday Standard", "--date", "2026-12-20")
+    refute status.success?
+    assert_includes err, "is a template's name"
+  end
+
+    def test_rename_changes_only_the_name
+      build_store
+      write(@spec["playlist"].merge("name" => "Sunday AM Service 2026-12-27"))
+      before = playlist_node("Sunday AM Service 2026-12-27")
+      out, err, status = playlist("rename", "Sunday AM Service 2026-12-27", "Dec. 27th AM")
+
+      assert status.success?, err
+      assert_equal({"renamed" => "Sunday AM Service 2026-12-27", "to" => "Dec. 27th AM", "uuid" => before["meta"]["uuid"]}, JSON.parse(out))
+      assert_nil playlist_node("Sunday AM Service 2026-12-27")
+      after = playlist_node("Dec. 27th AM")
+      assert_equal before.merge("meta" => before["meta"].merge("name" => "Dec. 27th AM")), after
+    end
+
+    def test_rename_refuses_a_missing_playlist_a_taken_name_or_a_template_name_and_writes_nothing
+      build_store
+      write(@spec["playlist"])
+      before = [library, stored("PlaylistTemplates")]
+      {["Nope", "Dec. 27th"] => %(no playlist "Nope"),
+       ["Christmas for Christ Sunday", "01 Sunday Standard"] => %("01 Sunday Standard" is already a playlist),
+       ["Christmas for Christ Sunday", "02 Wednesday Standard"] => %("02 Wednesday Standard" is a template's name)}.each do |args, message|
+        _, err, status = playlist("rename", *args)
+        refute status.success?
+        assert_includes err, message
+      end
+      assert_equal before, [library, stored("PlaylistTemplates")]
+    end
 
   def test_remove_refuses_a_playlist_named_like_a_template_and_writes_nothing
     build_store

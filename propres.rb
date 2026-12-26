@@ -4,6 +4,7 @@ require_relative 'pro_store'
 module Propres
   APP = "/Applications/ProPresenter.app"
   MAIN_BINARY = "ProPresenter.app/Contents/MacOS/ProPresenter$"
+  RECENT_MS = 10 * 60_000
   QUIT_PROMPT = "Are you sure you want to quit ProPresenter?"
   QUIT = <<~APPLESCRIPT
     ignoring application responses
@@ -106,6 +107,10 @@ module Propres
       Process.clock_gettime(Process::CLOCK_MONOTONIC)
     end
 
+    def wall_ms
+      (Time.now.to_f * 1000).to_i
+    end
+
     def sleep(seconds)
       Kernel.sleep(seconds)
     end
@@ -141,14 +146,17 @@ module Propres
       "open, synced"
     end
 
-    def cycle(command, leave_open: false)
-      in_use = in_use?
+    def cycle(command, leave_open: false, in_use_ok: false)
+      busy = in_use
+      if busy && !in_use_ok
+        raise Failed.new("ProPresenter is in use (#{busy}), so not quitting it: ask Austin, and rerun with --in-use-ok once he says to", 3)
+      end
       open
       close
       ok = @system.run(command)
-      open(hide: !leave_open)
-      finish = if leave_open then "left open for you to check"
-               elsif in_use then "left open, it was frontmost when the job started"
+      open(hide: !(leave_open || busy))
+      finish = if busy then "left open, it was in use (#{busy})"
+               elsif leave_open then "left open for you to check"
                else close
                end
       raise Failed, "#{command.join(" ")} failed, ProPresenter #{finish}" unless ok
@@ -157,8 +165,11 @@ module Propres
 
     private
 
-    def in_use?
-      @system.running? && !@system.screen_locked? && @system.osascript(FRONTMOST) == "ProPresenter"
+    def in_use
+      return unless @system.running? && !@system.screen_locked?
+      return "frontmost" if @system.osascript(FRONTMOST) == "ProPresenter"
+      idle = @system.wall_ms - @system.sync_state["updated_at_ms"]
+      "edited #{idle / 60_000} min ago" if idle < RECENT_MS
     end
 
     def force_quit

@@ -10,9 +10,9 @@ class PropresTest < Minitest::Test
     attr_accessor :running, :states, :dialog
 
     def initialize(running:, states:, dialog: Propres::QUIT_PROMPT, role: "AXDialog", quits: true, dies_on: %w[TERM KILL],
-                   locked: true, frontmost: "Safari", written: nil)
+                   locked: true, frontmost: "Safari", written: nil, wall_ms: 10**13)
       @running, @states, @dialog, @role, @quits, @dies_on = running, states, dialog, role, quits, dies_on
-      @locked, @frontmost, @written = locked, frontmost, written
+      @locked, @frontmost, @written, @wall_ms = locked, frontmost, written, wall_ms
       @calls = []
       @now = 0
     end
@@ -58,6 +58,10 @@ class PropresTest < Minitest::Test
 
     def sleep(seconds)
       @now += seconds
+    end
+
+    def wall_ms
+      @wall_ms + @now * 1000
     end
   end
 
@@ -181,10 +185,31 @@ class PropresTest < Minitest::Test
     refute system.running
   end
 
-  def test_cycle_leaves_open_an_app_austin_was_using
+  def test_cycle_never_quits_an_app_austin_is_using
     system = FakeSystem.new(running: true, states: [state(1)], locked: false, frontmost: "ProPresenter")
-    assert_includes app(system).cycle(["bin/build"]), "left open"
-    assert_equal [:quit, :ok, ["bin/build"], :launch, :hide], system.calls
+    error = assert_raises(Propres::Failed) { app(system).cycle(["bin/build"]) }
+    assert_equal 3, error.code
+    assert_includes error.message, "frontmost"
+    assert_empty system.calls
+    assert system.running
+  end
+
+  def test_cycle_never_quits_an_app_edited_in_the_last_ten_minutes
+    system = FakeSystem.new(running: true, states: [state(1_000_000)], locked: false, frontmost: "Safari", wall_ms: 1_000_000 + 9 * 60_000)
+    error = assert_raises(Propres::Failed) { app(system).cycle(["bin/build"]) }
+    assert_includes error.message, "edited 9 min ago"
+    assert_empty system.calls
+  end
+
+  def test_cycle_closes_an_app_last_edited_over_ten_minutes_ago
+    system = FakeSystem.new(running: true, states: [state(1_000_000)], locked: false, frontmost: "Safari", wall_ms: 1_000_000 + 11 * 60_000)
+    assert_equal "done, ProPresenter closed", app(system).cycle(["bin/build"])
+  end
+
+  def test_cycle_in_use_ok_quits_for_the_write_then_leaves_it_open
+    system = FakeSystem.new(running: true, states: [state(1)], locked: false, frontmost: "ProPresenter")
+    assert_includes app(system).cycle(["bin/build"], in_use_ok: true), "left open, it was in use (frontmost)"
+    assert_equal [:quit, :ok, ["bin/build"], :launch], system.calls
     assert system.running
   end
 

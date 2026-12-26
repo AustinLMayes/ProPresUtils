@@ -1,32 +1,35 @@
 require 'date'
+require 'fileutils'
 require 'json'
 require_relative 'pro_store'
 
 module PlaylistBuild
   TOKEN = /v\d+(?:\.\d+)*(?![\w.])/i
   DATED = /\A(\d{1,2})\.(\d{1,2})\.(\d{2}) /
+  ISO_DATED = /(\d{4})-(\d{2})-(\d{2})\z/
+  DAY_NAMED = /\A(?:(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)\. )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\. (\d{1,2})(?:st|nd|rd|th)(?: [AP]M)?\z/i
+  LEDGER = File.expand_path("~/.local/state/propresutils/playlists.json")
   UNSUNG = /\A(?:visual|spacer|blank|intro|turnaround|interlude|instrumental|ending|outro)\b|\A\z/
 
   class Refused < StandardError; end
 
   module_function
 
-  def write(spec)
+  def write(spec, date:)
     templates = ProStore.read("PlaylistTemplates")["templates"]
     template = spec["template"] ? templates.find { |t| t["name"] == spec["template"] } : from_slots(templates, spec["slots"])
     raise Refused, "no playlist template #{spec["template"].inspect}" unless template
     arrangements = spec["slots"].map { |slot| slot["doc"] }.uniq.to_h { |doc| [doc, arrangements_of(doc)] }
     built = items(template, spec["slots"], arrangements)
     changed = false
-    ProStore.write([[nil, place(ProStore.read("PlaylistLibrary"), spec["name"], built[:items])]], kind: "PlaylistLibrary") do |_, c|
-      changed = c
-    end
-    {"playlist" => spec["name"], "changed" => changed, "missing" => built[:missing]}
+    library, uuid = place(ProStore.read("PlaylistLibrary"), spec["name"], built[:items])
+    ProStore.write([[nil, library]], kind: "PlaylistLibrary") { |_, c| changed = c }
+    record(uuid, spec["name"], date)
+    {"playlist" => spec["name"], "uuid" => uuid, "changed" => changed, "missing" => built[:missing]}
   end
 
   def remove(names, template_named: false)
-    templates = ProStore.read("PlaylistTemplates")["templates"].map { |t| t["name"] }
-    clashing = names & templates
+    clashing = names & template_names
     if clashing.any? && !template_named
       raise Refused, "#{clashing.map(&:inspect).join(", ")} shares a template's name; " \
                      "pass --template-named to remove the playlist anyway (templates are never touched)"
@@ -34,7 +37,7 @@ module PlaylistBuild
     library = ProStore.deep_copy(ProStore.read("PlaylistLibrary"))
     missing = names.reject { |name| find_playlist(library["playlists"], name) }
     raise Refused, "no playlist #{missing.map(&:inspect).join(", ")}" if missing.any?
-    drop(library["playlists"], names)
+    drop(library["playlists"]) { |node| names.include?(node.dig("meta", "name")) }
     ProStore.write([[nil, library]], kind: "PlaylistLibrary")
     {"removed" => names}
   end
@@ -43,30 +46,95 @@ module PlaylistBuild
     library = ProStore.deep_copy(ProStore.read("PlaylistLibrary"))
     node = find_playlist(library["playlists"], old) or raise Refused, "no playlist #{old.inspect}"
     raise Refused, "#{new.inspect} is already a playlist" if find_playlist(library["playlists"], new)
-    raise Refused, "#{new.inspect} is a template's name" if ProStore.read("PlaylistTemplates")["templates"].any? { |t| t["name"] == new }
+    raise Refused, "#{new.inspect} is a template's name" if template_names.include?(new)
     node["meta"]["name"] = new
     ProStore.write([[nil, library]], kind: "PlaylistLibrary")
-    {"renamed" => old, "to" => new, "uuid" => node["meta"]["uuid"]}
+    uuid = node["meta"]["uuid"]
+    entry = ledger.find { |e| e["uuid"] == uuid } and record(uuid, new, entry["date"])
+    {"renamed" => old, "to" => new, "uuid" => uuid}
+  end
+
+  def backfill(name, date)
+    node = find_playlist(ProStore.read("PlaylistLibrary")["playlists"], name) or raise Refused, "no playlist #{name.inspect}"
+    raise Refused, "#{name.inspect} is a template's name" if template_names.include?(name)
+    record(node["meta"]["uuid"], name, date.iso8601)
+    {"recorded" => name, "uuid" => node["meta"]["uuid"], "date" => date.iso8601}
   end
 
   def past(before)
-    playlists(ProStore.read("PlaylistLibrary")["playlists"]).filter_map do |name|
-      month, day, year = name.match(DATED)&.captures&.map(&:to_i)
-      date = month && Date.valid_date?(2000 + year, month, day) && Date.new(2000 + year, month, day)
-      name if date && date < before
+    ours = ledger.to_h { |e| [e["uuid"], e] }
+    templates = template_names
+    due = {"remove" => [], "ask" => []}
+    playlists(ProStore.read("PlaylistLibrary")["playlists"]).each do |uuid, name|
+      entry = ours[uuid]
+      date = entry ? Date.iso8601(entry["date"]) : named_date(name, before)
+      next unless date && date < before
+      row = {"name" => name, "uuid" => uuid, "date" => date.iso8601}
+      if entry.nil? then due["ask"] << row.merge("why" => "not in the ledger")
+      elsif templates.include?(name) then due["ask"] << row.merge("why" => "named like a template")
+      else due["remove"] << row
+      end
     end
+    due
+  end
+
+  def clear(before)
+    due = past(before)
+    return {"removed" => [], "ask" => due["ask"]} if due["remove"].empty?
+    uuids = due["remove"].map { |row| row["uuid"] }
+    library = ProStore.deep_copy(ProStore.read("PlaylistLibrary"))
+    drop(library["playlists"]) { |node| uuids.include?(node.dig("meta", "uuid")) }
+    ProStore.write([[nil, library]], kind: "PlaylistLibrary")
+    save_ledger(ledger.reject { |e| uuids.include?(e["uuid"]) })
+    {"removed" => due["remove"], "ask" => due["ask"]}
+  end
+
+  def named_date(name, near)
+    if (m = name.match(DATED))
+      month, day, year = m.captures.map(&:to_i)
+      return Date.valid_date?(2000 + year, month, day) ? Date.new(2000 + year, month, day) : nil
+    end
+    if (m = name.match(ISO_DATED))
+      return Date.valid_date?(*m.captures.map(&:to_i)) ? Date.new(*m.captures.map(&:to_i)) : nil
+    end
+    m = name.match(DAY_NAMED) or return nil
+    month = Date::ABBR_MONTHNAMES.index(m[1].capitalize)
+    day = m[2].to_i
+    (near.year - 1..near.year + 1).filter_map { |y| Date.new(y, month, day) if Date.valid_date?(y, month, day) }
+      .min_by { |date| (date - near).abs }
+  end
+
+  def ledger_path
+    ENV["PROPRES_PLAYLIST_LEDGER"] || LEDGER
+  end
+
+  def ledger
+    File.exist?(ledger_path) ? JSON.parse(File.read(ledger_path)) : []
+  end
+
+  def record(uuid, name, date)
+    save_ledger(ledger.reject { |e| e["uuid"] == uuid } << {"uuid" => uuid, "name" => name, "date" => date})
+  end
+
+  def save_ledger(entries)
+    FileUtils.mkdir_p(File.dirname(ledger_path))
+    File.write(ledger_path, JSON.pretty_generate(entries) + "\n")
+  end
+
+  def template_names
+    ProStore.read("PlaylistTemplates")["templates"].map { |t| t["name"] }
   end
 
   def playlists(nodes)
     nodes.flat_map do |node|
-      own = node.dig("meta", "Kind", "__tag") == "playlist" ? [node.dig("meta", "name")] : []
+      own = node.dig("meta", "Kind", "__tag") == "playlist" ? [[node.dig("meta", "uuid"), node.dig("meta", "name")]] : []
       own + playlists(node["children"])
     end
   end
 
-  def drop(nodes, names)
-    nodes.reject! { |node| node.dig("meta", "Kind", "__tag") == "playlist" && names.include?(node.dig("meta", "name")) }
-    nodes.each { |node| drop(node["children"], names) }
+  def drop(nodes, &doomed)
+    nodes.reject! { |node| node.dig("meta", "Kind", "__tag") == "playlist" && doomed.call(node) }
+    nodes.each { |node| drop(node["children"], &doomed) }
   end
 
   def from_slots(templates, slots)
@@ -187,7 +255,7 @@ module PlaylistBuild
     node = find_playlist(library["playlists"], name) || new_playlist(library, name)
     old = node["children"]
     node["children"] = items.map { |item| item_node(item, take(old, item)) }
-    library
+    [library, node["meta"]["uuid"]]
   end
 
   def find_playlist(nodes, name)
