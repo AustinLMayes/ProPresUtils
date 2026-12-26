@@ -153,17 +153,28 @@ module Propres
       end
       open
       close
-      ok = @system.run(command)
-      open(hide: !(leave_open || busy))
-      finish = if busy then "left open, it was in use (#{busy})"
-               elsif leave_open then "left open for you to check"
-               else close
-               end
-      raise Failed, "#{command.join(" ")} failed, ProPresenter #{finish}" unless ok
-      "done, ProPresenter #{finish}"
+      if @system.run(command)
+        finish = reopen(busy, leave_open)
+        return "done, ProPresenter #{finish}#{" for you to check" if finish == "left open"}"
+      end
+      ran = command.join(" ")
+      begin
+        finish = reopen(busy, leave_open)
+      rescue StandardError => e
+        raise Failed, "FAILED: #{ran} exited non-zero, then reopening ProPresenter failed too: #{e.message}"
+      end
+      raise Failed, "FAILED: #{ran} exited non-zero, see its output above. ProPresenter reopened and #{finish}"
     end
 
     private
+
+    def reopen(busy, leave_open)
+      open(hide: !(leave_open || busy))
+      if busy then "left open, it was in use (#{busy})"
+      elsif leave_open then "left open"
+      else close
+      end
+    end
 
     def in_use
       return unless @system.running? && !@system.screen_locked?

@@ -229,9 +229,27 @@ class PropresTest < Minitest::Test
   def test_cycle_reopens_to_sync_then_closes_when_the_command_fails
     system = FakeSystem.new(running: true, states: [state(1)])
     error = assert_raises(Propres::Failed) { app(system).cycle(["false"]) }
-    assert_equal "false failed, ProPresenter closed", error.message
+    assert_equal "FAILED: false exited non-zero, see its output above. ProPresenter reopened and closed", error.message
+    assert_equal 1, error.code
     assert_equal [:quit, :ok, ["false"], :launch, :hide, :quit, :ok], system.calls
     refute system.running
+  end
+
+  def test_cycle_leave_open_failure_reopens_without_reading_like_success
+    system = FakeSystem.new(running: true, states: [state(1)], locked: false, frontmost: "ProPresenter")
+    error = assert_raises(Propres::Failed) { app(system).cycle(["false"], leave_open: true, in_use_ok: true) }
+    assert_equal "FAILED: false exited non-zero, see its output above. ProPresenter reopened and left open, it was in use (frontmost)", error.message
+    refute_match(/done|for you to check/, error.message)
+    assert_equal [:quit, :ok, ["false"], :launch], system.calls
+    assert system.running
+  end
+
+  def test_cycle_reports_the_failed_command_when_reopening_fails_too
+    system = FakeSystem.new(running: false, states: [state(1)], written: [state(5, OURS)])
+    error = assert_raises(Propres::Failed) { app(system).cycle(["false"]) }
+    assert_match(/\AFAILED: false exited non-zero, then reopening ProPresenter failed too: not synced/, error.message)
+    assert_equal [["false"], :launch], system.calls.last(2)
+    assert system.running
   end
 
   def test_cycle_never_runs_after_a_dialog_it_cannot_answer
