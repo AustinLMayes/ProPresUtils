@@ -7,7 +7,7 @@ require_relative 'state_file'
 
 module ThemeBuild
   THEME = "02 GPC Standard/Theme"
-  CATEGORIES = ["TITLE", "NO TITLE"]
+  CATEGORIES = ["NO TITLE", "TITLE"]
   KEEP = 14 * 24 * 60 * 60
 
   class Refused < StandardError; end
@@ -29,9 +29,10 @@ module ThemeBuild
     style = slide_named(all, Asset.styling(brightness))
     media = PresentationBuild::Media.new(workspace, Dir.pwd, all.values)
     fresh = slide_names(name).none? { |slide| find(doc, slide) }
-    slides = slide_names(name).zip([title, no_title]).map do |slide, file|
+    slides = slide_names(name).zip([no_title, title]).map do |slide, file|
       place(doc, theme, slide, style, media.import(file), media)
     end
+    pair_up(doc)
     changed = write(theme, doc)
     registry = registry(workspace)
     if fresh
@@ -52,6 +53,28 @@ module ThemeBuild
     registry = registry(ProStore.workspace_root)
     due = registry.select { |_, entry| entry["service_at"] && Time.parse(entry["service_at"]) + KEEP <= now }
     remove(registry, due.keys)
+  end
+
+  def order
+    themes.filter_map do |path, doc|
+      before = doc["slides"].map { |slide| slide["name"] }
+      pair_up(doc)
+      after = doc["slides"].map { |slide| slide["name"] }
+      next if before == after
+      write(path, doc)
+      {"theme" => path, "slides" => after}
+    end
+  end
+
+  def pair_up(doc)
+    slides = doc["slides"]
+    slides.map { |slide| slide["name"] }.grep(/\AS - .+ NO TITLE\z/).each do |no_title|
+      title = slides.index { |slide| slide["name"] == no_title.delete_suffix(" NO TITLE") + " TITLE" } or next
+      at = slides.index { |slide| slide["name"] == no_title }
+      next if at < title
+      slides.insert(title, slides.delete_at(at))
+    end
+    doc
   end
 
   def remove(registry, names)

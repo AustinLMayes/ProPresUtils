@@ -9,6 +9,7 @@ USAGE = <<~TXT
          bin/theme set NAME --with-title FILE --without-title FILE [--theme PATH] [--service-at TIME]
          bin/theme delete NAME
          bin/theme prune [--now TIME]
+         bin/theme order (each S - pair's NO TITLE right above its TITLE)
 TXT
 
 verb = ARGV.shift
@@ -33,6 +34,9 @@ begin
     when "delete"
       abort USAGE unless ARGV.size == 1
       ThemeBuild.delete(ARGV[0])
+    when "order"
+      abort USAGE unless ARGV.empty?
+      ThemeBuild.order
     when "prune"
       abort USAGE unless ARGV.empty?
       ThemeBuild.prune(opts[:now] || Time.now)

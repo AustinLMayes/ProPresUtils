@@ -95,7 +95,7 @@ class ThemeTest < Minitest::Test
     assert_equal "S - BLACK", result["styling"]
     assert_equal %w[created created], result["slides"].map { |s| s["action"] }
     black = slide("S - BLACK")
-    assert_equal ["S - WED Advent TITLE", "S - WED Advent NO TITLE"], slides.last(2).map { |s| s["name"] }
+    assert_equal ["S - WED Advent NO TITLE", "S - WED Advent TITLE"], slides.last(2).map { |s| s["name"] }
     {"TITLE" => "Bright - Blank with Title.png", "NO TITLE" => "Bright - Blank without Title.png"}.each do |cat, file|
       built = slide("S - WED Advent #{cat}")
       assert_equal without_uuids(black["base_slide"]), without_uuids(built["base_slide"])
@@ -171,6 +171,39 @@ class ThemeTest < Minitest::Test
     assert_includes names, "S - Recent TITLE"
     assert_includes names, "S - WED Advent NO TITLE"
     assert_equal ["S - Recent", "S - WED Advent"], registry.keys
+  end
+
+  def test_order_puts_no_title_above_title_and_keeps_each_slide
+    set("S - Advent", "Bright")
+    set("S - Hope", "Dark")
+    flipped = slides
+    names = flipped.map { |s| s["name"] }
+    a, b = names.index("S - Advent NO TITLE"), names.index("S - Advent TITLE")
+    flipped[a], flipped[b] = flipped[b], flipped[a]
+    store_write(THEME, read_theme.merge("slides" => flipped))
+    refute_equal names, slides.map { |s| s["name"] }
+    before = slides.to_h { |s| [s["name"], s] }
+
+    result = theme!("order")
+    assert_equal [THEME], result.map { |r| r["theme"] }
+    after = slides
+    order = after.map { |s| s["name"] }
+    assert_equal order.index("S - Advent NO TITLE") + 1, order.index("S - Advent TITLE")
+    assert_equal names.reject { |n| n.start_with?("S - Advent") }, order.reject { |n| n.start_with?("S - Advent") }
+    after.each { |s| assert_equal before[s["name"]], s }
+    assert_empty theme!("order")
+  end
+
+  def read_theme
+    out, err, status = Open3.capture3(env, TestStore::PYTHON, File.join(ROOT, "pro_store.py"), "--kind", "Theme", "read", THEME)
+    assert status.success?, err
+    JSON.parse(out.lines.first)["value"]
+  end
+
+  def store_write(path, value)
+    _, err, status = Open3.capture3(env, TestStore::PYTHON, File.join(ROOT, "pro_store.py"), "--kind", "Theme", "write",
+                                    stdin_data: JSON.generate({path: path, value: value}))
+    assert status.success?, err
   end
 
   def test_names_outside_the_s_sets_are_refused

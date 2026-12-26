@@ -92,7 +92,8 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   plan exits 3 again rather than dropping them
 
 - `bin/theme set NAME --with-title FILE --without-title FILE [--theme PATH] [--service-at TIME]` - Make or retarget
-  the scripture theme pair `NAME TITLE` / `NAME NO TITLE` (in `02 GPC Standard/Theme` unless `--theme`). Each slide is
+  the scripture theme pair `NAME NO TITLE` / `NAME TITLE` (in `02 GPC Standard/Theme` unless `--theme`), NO TITLE always
+  right above TITLE in the theme's list; `bin/theme order` moves any `S - ` pair that isn't. Each slide is
   a copy of `S - BLACK` (bright with-title art) or `S - White` (otherwise) with its Blank as the background, so it's a
   placeholder to restyle. A slide already on that art is left alone, so a rerun keeps the restyle. A pair it made is
   recorded in `~/.local/state/propresutils/themes.json` (`PROPRES_THEMES` overrides). `bin/theme delete NAME` only
