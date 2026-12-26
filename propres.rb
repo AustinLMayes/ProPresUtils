@@ -13,41 +13,44 @@ module Propres
   DIALOG = <<~APPLESCRIPT
     tell application "System Events"
       if not (exists process "ProPresenter") then return ""
-      set rows to {}
+      set winLines to {}
       tell process "ProPresenter"
         repeat with w in windows
-          set rows to rows & my describe(w)
+          set end of winLines to my describeWindow(w)
           repeat with s in sheets of w
-            set rows to rows & my describe(s)
+            set end of winLines to my describeWindow(s)
           end repeat
         end repeat
       end tell
     end tell
     set AppleScript's text item delimiters to linefeed
-    return rows as text
+    return winLines as text
 
-    on describe(w)
+    on describeWindow(w)
+      set winRole to "?"
+      set winName to ""
+      set winTexts to {}
       tell application "System Events"
-        set role to "?"
         try
-          set role to subrole of w
+          set winRole to (subrole of w) as text
         end try
-        if role is missing value then set role to "?"
-        set texts to {}
         try
-          set texts to value of every static text of w
+          set winName to (name of w) as text
         end try
-        set AppleScript's text item delimiters to " / "
-        return role & tab & (name of w as text) & tab & (texts as text)
+        try
+          set winTexts to value of every static text of w
+        end try
       end tell
-    end describe
+      set AppleScript's text item delimiters to " / "
+      return winRole & tab & winName & tab & (winTexts as text)
+    end describeWindow
   APPLESCRIPT
   CLICK_OK = <<~APPLESCRIPT
     tell application "System Events" to tell process "ProPresenter"
       repeat with w in windows
-        repeat with target in ({w} & (sheets of w))
-          if (value of every static text of target) contains "#{QUIT_PROMPT}" then
-            click button "OK" of target
+        repeat with candidate in ({w} & (sheets of w))
+          if (value of every static text of candidate) contains "#{QUIT_PROMPT}" then
+            click button "OK" of candidate
             return
           end if
         end repeat
