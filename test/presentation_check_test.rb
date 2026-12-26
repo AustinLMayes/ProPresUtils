@@ -130,6 +130,15 @@ class PresentationCheckTest < Minitest::Test
     assert_equal ["FAIL sermon #{SERMON}: Luke 15:11-13 slide 2 (Luke 15:12): 2 Reference elements, not 1"], failed_lines
   end
 
+  def test_a_letter_spaced_reference_still_reads_its_book
+    body = element(elements("Luke 15:12"), "Reference")["element"]["text"]["rtf_data"]
+    rtf = Base64.decode64(body["$bytes"]).sub("Luke 15:12", "\\kerning1\\expnd24\\expndtw120Luke 15:12")
+    body["$bytes"] = Base64.strict_encode64(rtf)
+    lines, status = check("--date", "2026-12-27")
+
+    assert status.success?, lines.join("\n")
+  end
+
   def test_placeholder_and_out_of_passage_references_fail
     PresentationBuild.retext(element(elements("Luke 15:11"), "Reference"), "Reference 0:0")
     PresentationBuild.retext(element(elements("Luke 15:13"), "Reference"), "Luke 15:14")

@@ -183,7 +183,8 @@ module ProStore
   def element_lines(element)
     rtf = element.dig("element", "text", "rtf_data", "$bytes")
     return [] if rtf.nil?
-    RubyRTF::Parser.new(unknown_control_warning_enabled: false).parse(decode_unicode(Base64.decode64(rtf)))
+    rtf = decode_unicode(Base64.decode64(rtf)).gsub(/(\\[a-z]+-?\d+)(?=[A-Za-z])/, '\1 ')
+    RubyRTF::Parser.new(unknown_control_warning_enabled: false).parse(rtf)
       .sections.slice_after { |s| s[:modifiers][:newline] || s[:modifiers][:paragraph] }
       .map { |line| line.map { |s| s[:text] }.join.strip }.reject(&:empty?)
   end
