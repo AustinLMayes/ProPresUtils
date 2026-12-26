@@ -63,7 +63,13 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   the styling it calls for (`S - BLACK` on a bright background, `S - White` otherwise). `bin/asset brightness FILE...`
   prints the last two without importing
 
-- `bin/presentation new LIBRARY/NAME...` - Add empty docs to a library, for `write` to fill. Refuses a taken name.
+- `bin/presentation new (--date YYYY-MM-DD | --keep) LIBRARY/NAME...` - Add empty docs to a library, for `write` to fill.
+  Refuses a taken name. `--date` is the service a one-off is for: its ID goes in `~/.local/state/propresutils/one-offs.json`
+  (`PROPRES_ONE_OFFS` overrides). `--keep` is for a doc that stays.
+- `bin/presentation past --before YYYY-MM-DD` - The recorded one-offs and `bin/theme` pairs of services before that day,
+  by ID with their current path, marking any a playlist still uses. Reads only.
+- `bin/presentation clear UUID...` - Delete recorded one-offs by ID and drop them from the ledger. Refuses an ID that isn't
+  recorded, and deletes nothing if a playlist still uses one. A renamed doc has a new ID, so it's never matched.
 - `bin/presentation rename RENAMES.json` - Rename or move docs from a `{"LIBRARY/OLD": "LIBRARY/NEW"}` file, and repoint the
   playlists that use them. The new doc starts a fresh edit history.
 - `bin/presentation delete LIBRARY/NAME...` - Remove docs from their library. All or none when one doesn't exist.

@@ -29,7 +29,8 @@ class PresentationTest < Minitest::Test
   end
 
   def env
-    {"PROPRES_DB" => @db, "PROPRES_STAMPS" => File.join(@dir, "stamps.json")}
+    {"PROPRES_DB" => @db, "PROPRES_STAMPS" => File.join(@dir, "stamps.json"), "PROPRES_ONE_OFFS" => File.join(@dir, "one-offs.json"),
+     "PROPRES_THEMES" => File.join(@dir, "themes.json")}
   end
 
   def images
@@ -104,8 +105,18 @@ class PresentationTest < Minitest::Test
     JSON.parse(out.lines.first)["value"]
   end
 
-  def new_doc(path)
-    Open3.capture3(env, File.join(ROOT, "bin/presentation"), "new", path)
+  def new_doc(path, *flags)
+    Open3.capture3(env, File.join(ROOT, "bin/presentation"), "new", *(flags.empty? ? ["--keep"] : flags), path)
+  end
+
+  def presentation!(*args)
+    out, err, status = Open3.capture3(env, File.join(ROOT, "bin/presentation"), *args)
+    assert status.success?, err
+    JSON.parse(out)
+  end
+
+  def one_offs
+    JSON.parse(File.read(File.join(@dir, "one-offs.json")))
   end
 
   def test_new_adds_a_doc_that_write_can_fill
@@ -130,6 +141,60 @@ class PresentationTest < Minitest::Test
     filled = JSON.parse(pro_store("read", path))["value"]
     assert_equal uuid, filled["uuid"]
     assert_equal @spec["docs"][0]["groups"].size, filled["cue_group_placements"].size
+  end
+
+  def test_new_takes_a_service_date_or_keep
+    _, err, status = Open3.capture3(env, File.join(ROOT, "bin/presentation"), "new", "Utility/Reading")
+    refute status.success?
+    assert_match(/--date YYYY-MM-DD .* or --keep/, err)
+    assert_empty pro_store("read", "Utility/Reading")
+
+    out, err, status = new_doc("Utility/Kept")
+    assert status.success?, err
+    refute File.exist?(File.join(@dir, "one-offs.json"))
+
+    out, err, status = new_doc("Utility/Reading", "--date", "2026-12-23")
+    assert status.success?, err
+    uuid = JSON.parse(out)["uuid"]
+    assert_equal [{"uuid" => uuid, "path" => "Utility/Reading", "date" => "2026-12-23"}], one_offs
+  end
+
+  def test_past_lists_a_service_s_one_offs_and_theme_pairs_by_id
+    reading = JSON.parse(new_doc("Utility/Reading", "--date", "2026-12-23")[0])["uuid"]
+    later = JSON.parse(new_doc("Utility/Later", "--date", "2026-12-27")[0])["uuid"]
+    File.write(File.join(@dir, "themes.json"), JSON.generate({@workspace => {
+      "S - CANDLELIGHT READING" => {"theme" => "02 GPC Standard/Theme", "service_at" => "2026-12-24T01:00:00Z"},
+      "S - Before You Go" => {"theme" => "02 GPC Standard/Theme", "service_at" => "2026-12-27T16:00:00Z"},
+      "S - WED Advent" => {"theme" => "02 GPC Standard/Theme", "service_at" => nil}}}))
+
+    due = presentation!("past", "--before", "2026-12-27")
+    assert_equal [{"uuid" => reading, "path" => "Utility/Reading", "date" => "2026-12-23"}], due["docs"]
+    assert_equal ["S - CANDLELIGHT READING"], due["themes"].map { |t| t["name"] }
+    refute_includes due["docs"].map { |d| d["uuid"] }, later
+  end
+
+  def test_clear_deletes_only_recorded_ids_no_playlist_uses
+    reading = JSON.parse(new_doc("Utility/Reading", "--date", "2026-12-23")[0])["uuid"]
+    kept = JSON.parse(new_doc("Utility/Kept")[0])["uuid"]
+    alpha = pro_store("ids").lines.map { |line| JSON.parse(line) }.find { |d| d["path"] == "Utility/Alpha" }["uuid"]
+    File.write(File.join(@dir, "one-offs.json"), JSON.generate(one_offs << {"uuid" => alpha, "path" => "Utility/Alpha", "date" => "2026-12-23"}))
+
+    _, err, status = Open3.capture3(env, File.join(ROOT, "bin/presentation"), "clear", reading, kept)
+    refute status.success?
+    assert_match(/not in the one-off ledger/, err)
+    refute_empty pro_store("read", "Utility/Reading")
+
+    assert presentation!("past", "--before", "2026-12-27")["docs"].find { |d| d["uuid"] == alpha }["used_by_a_playlist"]
+    _, err, status = Open3.capture3(env, File.join(ROOT, "bin/presentation"), "clear", reading, alpha)
+    refute status.success?
+    assert_match(/a playlist still uses Utility\/Alpha/, err)
+    refute_empty pro_store("read", "Utility/Reading")
+
+    assert_equal({"deleted" => ["Utility/Reading"], "already_gone" => []}, presentation!("clear", reading))
+    assert_empty pro_store("read", "Utility/Reading")
+    refute_empty pro_store("read", "Utility/Kept")
+    refute_empty pro_store("read", "Utility/Alpha")
+    assert_equal [alpha], one_offs.map { |e| e["uuid"] }
   end
 
   def test_delete_undoes_new_and_leaves_the_other_docs

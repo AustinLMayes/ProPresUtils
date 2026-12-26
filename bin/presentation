@@ -1,12 +1,15 @@
 #!/usr/bin/env ruby
 require 'json'
 require_relative '../build_spec'
+require_relative '../one_offs'
 require_relative '../presentation_macro'
 require_relative '../presentation_merge'
 require_relative '../presentation_rename'
 
 USAGE = <<~TXT
-  usage: bin/presentation new LIBRARY/NAME...
+  usage: bin/presentation new (--date YYYY-MM-DD | --keep) LIBRARY/NAME... (--date records a service's one-off by ID)
+         bin/presentation past --before YYYY-MM-DD (one-offs and bin/theme pairs of services before then)
+         bin/presentation clear UUID... (delete recorded one-offs by ID, refused if a playlist uses one)
          bin/presentation delete LIBRARY/NAME...
          bin/presentation rename RENAMES.json ({"LIBRARY/OLD": "LIBRARY/NEW"}, playlists follow; the edit history starts over)
          bin/presentation macro [--remove] [--slide N] MACRO LIBRARY/NAME... (on slide N in group order, default the first)
@@ -19,7 +22,24 @@ TXT
 
 verb, file, answers = ARGV
 if verb == "new" && file
-  ProStore.create(*ARGV.drop(1)).each { |doc| puts JSON.generate(doc) }
+  args = ARGV.drop(1)
+  keep = args.delete("--keep")
+  date = (at = args.index("--date")) && args.slice!(at, 2)[1]
+  abort "bin/presentation new needs --date YYYY-MM-DD (the service it's for) or --keep (a doc that stays)" unless keep.nil? ^ date.nil?
+  abort USAGE if args.empty?
+  OneOffs.create(args, date: date && Date.iso8601(date)).each { |doc| puts JSON.generate(doc) }
+  exit
+end
+if verb == "past" && ARGV[1] == "--before" && ARGV.size == 3
+  puts JSON.pretty_generate(OneOffs.past(Date.iso8601(ARGV[2])))
+  exit
+end
+if verb == "clear" && file
+  begin
+    puts JSON.pretty_generate(OneOffs.clear(ARGV.drop(1)))
+  rescue OneOffs::Refused => e
+    abort e.message
+  end
   exit
 end
 if verb == "delete" && file

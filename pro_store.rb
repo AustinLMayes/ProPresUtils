@@ -46,6 +46,12 @@ module ProStore
     JSON.parse(out)
   end
 
+  def ids
+    out, status = Open3.capture2(PYTHON, BRIDGE, "ids")
+    raise "pro_store.py ids failed" unless status.success?
+    out.each_line.to_h { |line| doc = JSON.parse(line); [doc["uuid"], doc["path"]] }
+  end
+
   def sync_state
     out, status = Open3.capture2(PYTHON, BRIDGE, "sync")
     raise "pro_store.py sync failed" unless status.success?

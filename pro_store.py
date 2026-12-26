@@ -424,6 +424,13 @@ def cmd_sync(db, args):
     print(json.dumps({"updated_at_ms": updated_at_ms, "pending": rows}))
 
 
+def cmd_ids(db, args):
+    for document_id, path in db.execute(
+            "select document_id, core_path from workspace_streams where kind = ? and scope = 0 and core_path is not null"
+            " order by core_path", (args.kind,)):
+        print(json.dumps({"uuid": str(uuid.UUID(bytes=document_id)).upper(), "path": path}))
+
+
 def cmd_backup(db, args):
     for _, path, snapshot in rows(db, args.kind, args.prefix):
         out = os.path.join(args.dir, (path or args.kind) + ".loro")
@@ -477,6 +484,7 @@ def main():
     p.add_argument("path")
     p.add_argument("--at", type=int)
     sub.add_parser("sync", help="print rows with edits not shared yet, and when the store last changed")
+    sub.add_parser("ids", help="print each document's uuid and path as a JSON line")
     p = sub.add_parser("backup", help="save raw snapshots to DIR/<path>.loro, or DIR/<kind>.loro for a kind with one row")
     p.add_argument("prefix", nargs="?")
     p.add_argument("dir")
@@ -488,7 +496,7 @@ def main():
         print(os.path.dirname(os.path.dirname(db_path())))
         return
     db = sqlite3.connect(db_path(), timeout=10)
-    {"read": cmd_read, "write": cmd_write, "create": cmd_create, "delete": cmd_delete, "history": cmd_history, "sync": cmd_sync, "backup": cmd_backup,
+    {"read": cmd_read, "write": cmd_write, "create": cmd_create, "delete": cmd_delete, "history": cmd_history, "sync": cmd_sync, "ids": cmd_ids, "backup": cmd_backup,
      "restore": cmd_restore}[args.cmd](db, args)
 
 
