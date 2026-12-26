@@ -13,19 +13,45 @@ module Propres
   DIALOG = <<~APPLESCRIPT
     tell application "System Events"
       if not (exists process "ProPresenter") then return ""
+      set rows to {}
       tell process "ProPresenter"
-        set texts to {}
-        repeat with w in (every window whose subrole is "AXDialog")
-          set texts to texts & (value of every static text of w)
+        repeat with w in windows
+          set rows to rows & my describe(w)
+          repeat with s in sheets of w
+            set rows to rows & my describe(s)
+          end repeat
         end repeat
       end tell
     end tell
     set AppleScript's text item delimiters to linefeed
-    return texts as text
+    return rows as text
+
+    on describe(w)
+      tell application "System Events"
+        set role to "?"
+        try
+          set role to subrole of w
+        end try
+        if role is missing value then set role to "?"
+        set texts to {}
+        try
+          set texts to value of every static text of w
+        end try
+        set AppleScript's text item delimiters to " / "
+        return role & tab & (name of w as text) & tab & (texts as text)
+      end tell
+    end describe
   APPLESCRIPT
   CLICK_OK = <<~APPLESCRIPT
     tell application "System Events" to tell process "ProPresenter"
-      click button "OK" of (first window whose subrole is "AXDialog")
+      repeat with w in windows
+        repeat with target in ({w} & (sheets of w))
+          if (value of every static text of target) contains "#{QUIT_PROMPT}" then
+            click button "OK" of target
+            return
+          end if
+        end repeat
+      end repeat
     end tell
   APPLESCRIPT
 
@@ -55,6 +81,15 @@ module Propres
       out.strip
     end
 
+    def kill(signal)
+      system("pkill", "-#{signal}", "-f", MAIN_BINARY)
+    end
+
+    def screen_locked?
+      out, = Open3.capture2("ioreg", "-n", "Root", "-d1", "-a")
+      out[%r{<key>CGSSessionScreenIsLocked</key>\s*<true/>}] != nil
+    end
+
     def launch
       system("open", APP) or raise Failed, "open #{APP} failed"
     end
@@ -73,9 +108,9 @@ module Propres
   end
 
   class App
-    def initialize(system = System.new, sync_wait: 120, quit_wait: 60, open_wait: 600, quiet: 30, poll: 2)
+    def initialize(system = System.new, sync_wait: 120, quit_wait: 60, kill_wait: 10, open_wait: 600, quiet: 30, poll: 2)
       @system = system
-      @sync_wait, @quit_wait, @open_wait, @quiet, @poll = sync_wait, quit_wait, open_wait, quiet, poll
+      @sync_wait, @quit_wait, @kill_wait, @open_wait, @quiet, @poll = sync_wait, quit_wait, kill_wait, open_wait, quiet, poll
     end
 
     def status
@@ -87,12 +122,8 @@ module Propres
       return "not running" unless @system.running?
       wait_synced(@sync_wait)
       @system.osascript(QUIT)
-      wait(@quit_wait, "ProPresenter still running #{@quit_wait}s after quit") do
-        next true unless @system.running?
-        answer_dialog
-        false
-      end
-      "closed"
+      return "closed" if gone_within(@quit_wait) { answer_dialog }
+      force_quit
     end
 
     def open
@@ -117,11 +148,49 @@ module Propres
 
     private
 
+    def force_quit
+      screen = describe_screen
+      pending = @system.sync_state["pending"]
+      unless pending.empty?
+        raise Failed, "ProPresenter still running #{@quit_wait}s after quit, not killing it with #{describe(pending)} unsynced. On screen: #{screen}"
+      end
+      %w[TERM KILL].each do |signal|
+        @system.kill(signal)
+        return "killed with SIG#{signal} #{@quit_wait}s after quit. On screen: #{screen}" if gone_within(@kill_wait)
+      end
+      raise Failed, "ProPresenter survived SIGKILL. On screen: #{screen}"
+    end
+
+    def gone_within(timeout)
+      deadline = @system.now + timeout
+      loop do
+        return true unless @system.running?
+        yield if block_given?
+        return false if @system.now >= deadline
+        @system.sleep(@poll)
+      end
+    end
+
     def answer_dialog
-      text = @system.osascript(DIALOG)
-      return if text.empty?
-      raise Failed.new("ProPresenter asks: #{text}", 2) unless text.include?(QUIT_PROMPT)
-      @system.osascript(CLICK_OK)
+      windows = dialog_windows
+      return @system.osascript(CLICK_OK) if windows.any? { |w| w[:text].include?(QUIT_PROMPT) }
+      asking = windows.find { |w| w[:role] == "AXDialog" && !w[:text].empty? }
+      raise Failed.new("ProPresenter asks: #{asking[:text]}", 2) if asking
+    end
+
+    def dialog_windows
+      @system.osascript(DIALOG).lines(chomp: true).map do |line|
+        role, name, text = line.split("\t", 3)
+        {role: role, name: name, text: text.to_s}
+      end
+    end
+
+    def describe_screen
+      windows = dialog_windows.map { |w| "#{w[:role]} \"#{w[:name]}\" #{w[:text]}".rstrip }
+      shown = windows.empty? ? "no windows System Events can see" : windows.join("; ")
+      @system.screen_locked? ? "#{shown} (screen locked)" : shown
+    rescue Failed => e
+      e.message
     end
 
     def wait_synced(timeout)

@@ -41,8 +41,9 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
 
 - `bin/propres status | close | open | cycle COMMAND...` - Drive the app for unattended writers. `status` prints whether it's
   running and which rows still hold edits not shared yet. `close` waits for every row to sync, quits, answers only the
-  "Are you sure you want to quit ProPresenter?" prompt and waits for the app to exit; any other dialog exits 2 with its
-  text. `open` launches it, waits until nothing is pending and the store has stopped changing, then hides it (an app
+  "Are you sure you want to quit ProPresenter?" prompt in whatever window it shows up in and waits for the app to exit;
+  any other dialog exits 2 with its text. An app that's still up after the wait gets SIGTERM, then SIGKILL, but only
+  while nothing is pending; otherwise it exits 1 naming the unsynced rows and what's on screen. `open` launches it, waits until nothing is pending and the store has stopped changing, then hides it (an app
   that was already open is left alone). `cycle` opens to sync
   down, closes, runs `COMMAND`, then reopens to sync it up. Needs Accessibility access for System Events
 

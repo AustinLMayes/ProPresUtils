@@ -9,10 +9,19 @@ class PropresTest < Minitest::Test
     attr_reader :calls, :now
     attr_accessor :running, :states, :dialog
 
-    def initialize(running:, states:, dialog: Propres::QUIT_PROMPT, quits: true)
-      @running, @states, @dialog, @quits = running, states, dialog, quits
+    def initialize(running:, states:, dialog: Propres::QUIT_PROMPT, role: "AXDialog", quits: true, dies_on: %w[TERM KILL])
+      @running, @states, @dialog, @role, @quits, @dies_on = running, states, dialog, role, quits, dies_on
       @calls = []
       @now = 0
+    end
+
+    def kill(signal)
+      @calls << [:kill, signal]
+      @running = false if @dies_on.include?(signal)
+    end
+
+    def screen_locked?
+      true
     end
 
     def running?
@@ -26,7 +35,7 @@ class PropresTest < Minitest::Test
     def osascript(script)
       case script
       when Propres::QUIT then @calls << :quit; @asked = true; ""
-      when Propres::DIALOG then @asked ? @dialog : ""
+      when Propres::DIALOG then @asked ? "#{@role}\t\t#{@dialog}" : ""
       when Propres::HIDE then @calls << :hide; ""
       when Propres::CLICK_OK then @calls << :ok; @running = !@quits; ""
       else raise "unexpected script #{script}"
@@ -92,10 +101,35 @@ class PropresTest < Minitest::Test
     assert system.running
   end
 
-  def test_close_times_out_when_the_app_stays_up
-    system = FakeSystem.new(running: true, states: [state(1)], quits: false)
+  def test_close_clicks_ok_on_a_quit_prompt_that_isnt_an_ax_dialog
+    system = FakeSystem.new(running: true, states: [state(1)], role: "AXStandardWindow")
+    assert_equal "closed", app(system).close
+    assert_equal [:quit, :ok], system.calls
+  end
+
+  def test_close_terminates_a_synced_app_stuck_after_quit
+    system = FakeSystem.new(running: true, states: [state(1)], dialog: "", quits: false)
+    message = app(system).close
+    assert_equal [:quit, [:kill, "TERM"]], system.calls
+    assert_includes message, "SIGTERM"
+    assert_includes message, "screen locked"
+    refute system.running
+  end
+
+  def test_close_kills_when_terminate_is_ignored
+    system = FakeSystem.new(running: true, states: [state(1)], dialog: "", quits: false, dies_on: %w[KILL])
+    assert_includes app(system).close, "SIGKILL"
+    assert_equal [:quit, [:kill, "TERM"], [:kill, "KILL"]], system.calls
+  end
+
+  def test_close_never_kills_with_rows_unsynced
+    system = FakeSystem.new(running: true, states: [state(1), state(1), state(1), state(2, UNSYNCED)], dialog: "", quits: false)
     error = assert_raises(Propres::Failed) { app(system).close }
     assert_equal 1, error.code
+    assert_includes error.message, "Presentation Songs/A"
+    assert_includes error.message, "AXDialog"
+    assert_equal [:quit], system.calls
+    assert system.running
   end
 
   def test_open_launches_and_waits_for_written_rows_to_sync

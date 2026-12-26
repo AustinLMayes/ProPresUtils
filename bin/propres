@@ -4,7 +4,7 @@ require_relative '../propres'
 
 USAGE = "usage: bin/propres status | close | open | cycle COMMAND [ARGS...]"
 
-app = Propres::App.new
+app = ARGV[0] == "cycle" ? Propres::App.new(quit_wait: 120, open_wait: 900) : Propres::App.new
 begin
   case ARGV[0]
   when "status" then puts JSON.generate(app.status)
