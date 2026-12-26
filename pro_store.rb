@@ -180,6 +180,17 @@ module ProStore
     action.dig("ActionTypeData", "slide", "Slide", "presentation")
   end
 
+  def cut_transition
+    {
+      "duration" => 0.0,
+      "favorite_uuid" => "22E1DAE1-54DE-44B1-91F0-93C0932091E0",
+      "effect" => {
+        "uuid" => new_uuid, "name" => "Cut", "render_id" => "AB29D07B-E9E2-4E0A-93BD-AD3EA58120FA",
+        "behavior_description" => "Cut.", "category" => "None", "enabled" => false, "variables" => []
+      }
+    }
+  end
+
   def element_lines(element)
     rtf = element.dig("element", "text", "rtf_data", "$bytes")
     return [] if rtf.nil?

@@ -84,15 +84,6 @@ def add_visual(presentation)
   end
 end
 
-CUT_TRANSITION = {
-  "duration" => 0.0,
-  "favorite_uuid" => "22E1DAE1-54DE-44B1-91F0-93C0932091E0",
-  "effect" => {
-    "name" => "Cut", "render_id" => "AB29D07B-E9E2-4E0A-93BD-AD3EA58120FA", "behavior_description" => "Cut.",
-    "category" => "None", "enabled" => false, "variables" => []
-  }
-}
-
 def fix_transitions(presentation)
   presentation["cues"].each_value do |cue|
     cue["actions"].each do |action|
@@ -101,7 +92,7 @@ def fix_transitions(presentation)
 
       has_text = pres_slide["base_slide"]["elements"].any? { |element| ProStore.element_lines(element).any? }
       if has_text
-        pres_slide["transition"] ||= CUT_TRANSITION.merge("effect" => CUT_TRANSITION["effect"].merge("uuid" => ProStore.new_uuid))
+        pres_slide["transition"] ||= ProStore.cut_transition
       else
         pres_slide.delete("transition")
       end
