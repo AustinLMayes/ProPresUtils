@@ -8,8 +8,9 @@ module PlaylistBuild
   DATED = /\A(\d{1,2})\.(\d{1,2})\.(\d{2}) /
   ISO_DATED = /(\d{4})-(\d{2})-(\d{2})\z/
   DAY_NAMED = /\A(?:(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)\. )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\. (\d{1,2})(?:st|nd|rd|th)(?: [AP]M)?\z/i
-  LEDGER = File.expand_path("~/.local/state/propresutils/playlists.json")
-  UNSUNG = /\A(?:visual|spacer|blank|intro|turnaround|interlude|instrumental|ending|outro)\b|\A\z/
+  CLOSE = 0.75
+  LEDGER =File.expand_path("~/.local/state/propresutils/playlists.json")
+  UNSUNG = /\A(?:visual|spacer|blank|intro|turnaround|interlude|instrumental|vamp|ending|outro)\b|\A\z/
 
   class Refused < StandardError; end
 
@@ -204,6 +205,30 @@ module PlaylistBuild
   def sung(labels)
     labels.map { |label| label.downcase.strip }.reject { |label| label.match?(UNSUNG) }
       .map { |label| label.match?(/\d\z/) ? label : "#{label} 1" }
+  end
+
+  def shape(labels)
+    sung(labels).map { |label| label.sub(/ \d+\z/, "") }.chunk_while { |a, b| a == b }.map(&:first)
+  end
+
+  def closest_arrangement(pres, pco, sequence)
+    names = (pres["arrangements"] || []).map { |arr| arr["name"] }
+    token = resolve_arrangement(pco, names)
+    plan = shape(sequence)
+    names.map { |name| [name, likeness(plan, shape(order(pres, name)))] }
+      .max_by { |name, score| [score, name == token ? 1 : 0] }
+  end
+
+  def likeness(a, b)
+    return 0.0 if a.empty? || b.empty?
+    lcs = Array.new(b.size + 1, 0)
+    a.each do |x|
+      prev = 0
+      b.each_with_index do |y, j|
+        prev, lcs[j + 1] = lcs[j + 1], x == y ? prev + 1 : [lcs[j + 1], lcs[j]].max
+      end
+    end
+    2.0 * lcs.last / (a.size + b.size)
   end
 
   def order(pres, name)
