@@ -6,14 +6,15 @@ class PropresTest < Minitest::Test
   OURS = {"kind" => "Presentation", "path" => "Service Elements/_SERMON - SUNDAY", "ours" => true}
 
   class FakeSystem
-    attr_reader :calls, :now
+    attr_reader :calls, :now, :checks
     attr_accessor :running, :states, :dialog
 
     def initialize(running:, states:, dialog: Propres::QUIT_PROMPT, role: "AXDialog", quits: true, dies_on: %w[TERM KILL],
-                   locked: true, frontmost: "Safari", written: nil, wall_ms: 10**13)
+                   locked: true, frontmost: "Safari", written: nil, wall_ms: 10**13, passes: true)
       @running, @states, @dialog, @role, @quits, @dies_on = running, states, dialog, role, quits, dies_on
-      @locked, @frontmost, @written, @wall_ms = locked, frontmost, written, wall_ms
+      @locked, @frontmost, @written, @wall_ms, @passes = locked, frontmost, written, wall_ms, passes
       @calls = []
+      @checks = 0
       @now = 0
     end
 
@@ -54,6 +55,11 @@ class PropresTest < Minitest::Test
       @calls << command
       @states = @written if @written
       command != ["false"]
+    end
+
+    def check
+      @checks += 1
+      @passes
     end
 
     def sleep(seconds)
@@ -159,6 +165,15 @@ class PropresTest < Minitest::Test
     system = FakeSystem.new(running: false, states: [state(1)])
     assert_equal "done, ProPresenter closed", app(system).cycle(["bin/build", "spec.json"])
     assert_equal [:launch, :hide, :quit, :ok, ["bin/build", "spec.json"], :launch, :hide, :quit, :ok], system.calls
+    assert_equal 1, system.checks
+    refute system.running
+  end
+
+  def test_cycle_fails_naming_the_command_when_the_service_check_fails_and_still_closes
+    system = FakeSystem.new(running: false, states: [state(1)], passes: false)
+    error = assert_raises(Propres::Failed) { app(system).cycle(["bin/build", "spec.json"]) }
+    assert_equal "FAILED: bin/build spec.json ran, but the service check above failed. ProPresenter closed", error.message
+    assert_equal [:quit, :ok], system.calls.last(2)
     refute system.running
   end
 
@@ -232,6 +247,7 @@ class PropresTest < Minitest::Test
     assert_equal "FAILED: false exited non-zero, see its output above. ProPresenter reopened and closed", error.message
     assert_equal 1, error.code
     assert_equal [:quit, :ok, ["false"], :launch, :hide, :quit, :ok], system.calls
+    assert_equal 0, system.checks
     refute system.running
   end
 

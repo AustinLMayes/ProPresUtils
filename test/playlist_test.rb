@@ -178,7 +178,9 @@ class PlaylistTest < Minitest::Test
     result = write(@spec["playlist"].merge("name" => "Sun. Dec. 20th"))
 
     assert_equal playlist_node("Sun. Dec. 20th")["meta"]["uuid"], result["uuid"]
-    assert_equal [{"uuid" => result["uuid"], "name" => "Sun. Dec. 20th", "date" => "2026-12-20"}], ledger
+    items = PlaylistBuild.sequence(playlist_node("Sun. Dec. 20th")["children"])
+    assert_equal [{"uuid" => result["uuid"], "name" => "Sun. Dec. 20th", "date" => "2026-12-20", "items" => items}], ledger
+    assert_equal [["header", "Sermon"], ["presentation", "_SERMON - SUNDAY", "Service Elements/_SERMON - SUNDAY"]], items[10, 2]
   end
 
   def test_clear_removes_a_past_ledger_playlist_and_only_asks_about_a_same_named_one_it_never_made
@@ -243,7 +245,7 @@ class PlaylistTest < Minitest::Test
     run_ok("rename", "Sunday AM Service 2026-12-27", "Sun. Dec. 27th")
 
     assert_equal "00000000-0000-4000-8000-000000000001", recorded["uuid"]
-    assert_equal [{"uuid" => recorded["uuid"], "name" => "Sun. Dec. 27th", "date" => "2026-12-27"}], ledger
+    assert_equal [{"uuid" => recorded["uuid"], "name" => "Sun. Dec. 27th", "date" => "2026-12-27", "items" => []}], ledger
     _, err, status = playlist("record", "01 Sunday Standard", "--date", "2026-12-20")
     refute status.success?
     assert_includes err, "is a template's name"

@@ -22,9 +22,10 @@ module PlaylistBuild
     arrangements = spec["slots"].map { |slot| slot["doc"] }.uniq.to_h { |doc| [doc, arrangements_of(doc)] }
     built = items(template, spec["slots"], arrangements)
     changed = false
-    library, uuid = place(ProStore.read("PlaylistLibrary"), spec["name"], built[:items])
+    library, node = place(ProStore.read("PlaylistLibrary"), spec["name"], built[:items])
     ProStore.write([[nil, library]], kind: "PlaylistLibrary") { |_, c| changed = c }
-    record(uuid, spec["name"], date)
+    uuid = node["meta"]["uuid"]
+    record(uuid, spec["name"], date, sequence(node["children"]))
     {"playlist" => spec["name"], "uuid" => uuid, "changed" => changed, "missing" => built[:missing]}
   end
 
@@ -50,14 +51,14 @@ module PlaylistBuild
     node["meta"]["name"] = new
     ProStore.write([[nil, library]], kind: "PlaylistLibrary")
     uuid = node["meta"]["uuid"]
-    entry = ledger.find { |e| e["uuid"] == uuid } and record(uuid, new, entry["date"])
+    entry = ledger.find { |e| e["uuid"] == uuid } and record(uuid, new, entry["date"], entry["items"])
     {"renamed" => old, "to" => new, "uuid" => uuid}
   end
 
   def backfill(name, date)
     node = find_playlist(ProStore.read("PlaylistLibrary")["playlists"], name) or raise Refused, "no playlist #{name.inspect}"
     raise Refused, "#{name.inspect} is a template's name" if template_names.include?(name)
-    record(node["meta"]["uuid"], name, date.iso8601)
+    record(node["meta"]["uuid"], name, date.iso8601, sequence(node["children"]))
     {"recorded" => name, "uuid" => node["meta"]["uuid"], "date" => date.iso8601}
   end
 
@@ -112,8 +113,17 @@ module PlaylistBuild
     File.exist?(ledger_path) ? JSON.parse(File.read(ledger_path)) : []
   end
 
-  def record(uuid, name, date)
-    save_ledger(ledger.reject { |e| e["uuid"] == uuid } << {"uuid" => uuid, "name" => name, "date" => date})
+  def record(uuid, name, date, items)
+    entry = {"uuid" => uuid, "name" => name, "date" => date}
+    entry["items"] = items if items
+    save_ledger(ledger.reject { |e| e["uuid"] == uuid } << entry)
+  end
+
+  def sequence(nodes)
+    nodes.map do |node|
+      type = node.dig("meta", "Kind", "item", "ItemType")
+      [type["__tag"], node.dig("meta", "name"), doc_of("ItemType" => type)].compact
+    end
   end
 
   def save_ledger(entries)
@@ -255,7 +265,7 @@ module PlaylistBuild
     node = find_playlist(library["playlists"], name) || new_playlist(library, name)
     old = node["children"]
     node["children"] = items.map { |item| item_node(item, take(old, item)) }
-    [library, node["meta"]["uuid"]]
+    [library, node]
   end
 
   def find_playlist(nodes, name)

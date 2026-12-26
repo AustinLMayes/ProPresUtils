@@ -1,4 +1,5 @@
 require 'open3'
+require 'rbconfig'
 require_relative 'pro_store'
 
 module Propres
@@ -103,6 +104,10 @@ module Propres
       system(*command)
     end
 
+    def check
+      system(RbConfig.ruby, "-W0", File.join(__dir__, "bin/presentation"), "check", "--if-built")
+    end
+
     def now
       Process.clock_gettime(Process::CLOCK_MONOTONIC)
     end
@@ -153,11 +158,13 @@ module Propres
       end
       open
       close
+      ran = command.join(" ")
       if @system.run(command)
         finish = reopen(busy, leave_open)
-        return "done, ProPresenter #{finish}#{" for you to check" if finish == "left open"}"
+        done = "ProPresenter #{finish}#{" for you to check" if finish == "left open"}"
+        return "done, #{done}" if @system.check
+        raise Failed, "FAILED: #{ran} ran, but the service check above failed. #{done}"
       end
-      ran = command.join(" ")
       begin
         finish = reopen(busy, leave_open)
       rescue StandardError => e

@@ -2,6 +2,7 @@
 require 'json'
 require_relative '../build_spec'
 require_relative '../one_offs'
+require_relative '../presentation_check'
 require_relative '../presentation_macro'
 require_relative '../presentation_merge'
 require_relative '../presentation_rename'
@@ -10,6 +11,7 @@ USAGE = <<~TXT
   usage: bin/presentation new (--date YYYY-MM-DD | --keep) LIBRARY/NAME... (--date records a service's one-off by ID)
          bin/presentation past --before YYYY-MM-DD (one-offs and bin/theme pairs of services before then)
          bin/presentation clear UUID... (delete recorded one-offs by ID, refused if a playlist uses one)
+         bin/presentation check [--date YYYY-MM-DD] [--if-built] (theme pair, scripture slides and playlist; default the next recorded service)
          bin/presentation delete LIBRARY/NAME...
          bin/presentation rename RENAMES.json ({"LIBRARY/OLD": "LIBRARY/NEW"}, playlists follow; the edit history starts over)
          bin/presentation macro [--remove] [--slide N] MACRO LIBRARY/NAME... (on slide N in group order, default the first)
@@ -40,6 +42,24 @@ if verb == "clear" && file
   rescue OneOffs::Refused => e
     abort e.message
   end
+  exit
+end
+if verb == "check"
+  args = ARGV.drop(1)
+  if_built = args.delete("--if-built")
+  date = (at = args.index("--date")) && args.slice!(at, 2)[1]
+  abort USAGE unless args.empty?
+  date = date ? Date.iso8601(date) : PresentationCheck.default_date
+  if if_built && !PresentationCheck.built?(date)
+    puts "check #{date.iso8601}: nothing built for it yet, skipped"
+    exit
+  end
+  results = PresentationCheck.run(date)
+  puts "check #{date.iso8601}", results.flat_map(&:lines)
+  failed = results.sum { |result| result.problems.size }
+  $stdout.flush
+  abort "check #{date.iso8601} FAILED: #{failed} problem#{"s" unless failed == 1}" if failed.positive?
+  puts "check #{date.iso8601} passed"
   exit
 end
 if verb == "delete" && file
