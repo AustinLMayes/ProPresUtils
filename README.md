@@ -115,7 +115,9 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   the one whose `vN` token matches exactly (`v1` → `v1 - …`, never `v1.1`), or none when it isn't the only one.
   `--sequence 'Verse 1,Chorus 1'` (the plan's order) also leaves it out when the doc plays another order, listed as `differs`.
   Three differences count as the same order: a plan's Refrain that's the Refrain group twice, a section other than a verse that's two
-  groups (`Chorus 1` and `Chorus 2`, when the plan names no other chorus), and a vamp, intro or ending, which shows no words. Each has to hold every time the section plays.
+  groups (`Chorus 1` and `Chorus 2`, when the plan names no other chorus), and a plan's vamp, intro, turnaround,
+  interlude, instrumental, ending or outro that the doc has no words for. A doc's groups with no words (spacers, visuals) don't count; one with words
+  does, whatever its name. Each has to hold every time the section plays.
   `bin/playlist song TITLE [--pco NAME] [--library LIBRARY]` finds the docs named `TITLE - …` in `Global Songs`,
   ignoring case and punctuation, then parentheticals (`Firm Foundation (He Wont)`) when nothing matched; with exactly
   one it adds what `arrangements` prints

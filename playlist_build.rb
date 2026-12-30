@@ -9,7 +9,7 @@ module PlaylistBuild
   ISO_DATED = /(\d{4})-(\d{2})-(\d{2})\z/
   DAY_NAMED = /\A(?:(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)\. )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\. (\d{1,2})(?:st|nd|rd|th)(?: [AP]M)?\z/i
   LEDGER =File.expand_path("~/.local/state/propresutils/playlists.json")
-  UNSUNG = /\A(?:visual|spacer|blank|intro|turnaround|interlude|instrumental|vamp|ending|outro)\b|\A\z/
+  WORDLESS = %w[intro turnaround interlude instrumental vamp ending outro].freeze
 
   class Refused < StandardError; end
 
@@ -201,23 +201,21 @@ module PlaylistBuild
     matches.one? ? matches.first : nil
   end
 
-  def sung(labels)
-    labels.map { |label| label.downcase.strip }.reject { |label| label.match?(UNSUNG) }
-      .map { |label| label.match?(/\d\z/) ? label : "#{label} 1" }
+  def numbered(labels)
+    labels.map { |label| label.downcase.strip }.map { |label| label.match?(/\d\z/) ? label : "#{label} 1" }
   end
 
   def match_arrangement(pres, pco, sequence)
     resolved = resolve_arrangement(pco, (pres["arrangements"] || []).map { |arr| arr["name"] })
-    plan = sung(sequence)
-    return {"resolved" => resolved} if resolved.nil? || plan.empty?
-    ours = sung(order(pres, resolved))
-    return {"resolved" => resolved} if same_order?(plan, ours)
-    {"resolved" => nil, "differs" => {"arrangement" => resolved, "plan" => plan, "doc" => ours}}
+    return {"resolved" => resolved} if resolved.nil? || sequence.empty?
+    ours = order(pres, resolved)
+    return {"resolved" => resolved} if same_order?(sequence, ours)
+    {"resolved" => nil, "differs" => {"arrangement" => resolved, "plan" => numbered(sequence), "doc" => numbered(ours)}}
   end
 
   def same_order?(plan, ours)
-    plan = sung(plan)
-    plays?(plan, sung(ours), plan.uniq.to_h { |label| [label, readings(label, plan)] })
+    plan = numbered(plan)
+    plays?(plan, numbered(ours), plan.uniq.to_h { |label| [label, readings(label, plan)] })
   end
 
   def plays?(plan, ours, readings)
@@ -231,6 +229,7 @@ module PlaylistBuild
   def readings(label, plan)
     section, number = label.split(/ (?=\d+\z)/)
     found = [[label]]
+    found << [] if WORDLESS.include?(section)
     found << [label, label] if section == "refrain"
     others = plan.any? { |other| other != label && other.start_with?("#{section} ") }
     found << [label, label.succ] if number == "1" && section != "verse" && !others
@@ -238,9 +237,10 @@ module PlaylistBuild
   end
 
   def order(pres, name)
-    names = ProStore.groups(pres).to_h { |group| [ProStore.group_uuid(group), ProStore.group_name(group)] }
+    worded = ProStore.groups(pres).select { |group| ProStore.cue_ids(group).any? { |id| ProStore.cue_text(pres["cues"][id]) } }
+    names = worded.to_h { |group| [ProStore.group_uuid(group), ProStore.group_name(group).to_s] }
     arrangement = pres["arrangements"].find { |arr| arr["name"] == name }
-    arrangement["group_identifiers_v2"].map { |id| names[id].to_s }
+    arrangement["group_identifiers_v2"].filter_map { |id| names[id] }
   end
 
   def items(template, slots, arrangements)

@@ -17,7 +17,7 @@ class PlaylistTest < Minitest::Test
     @spec = JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/build-spec.json")))
     @arrangements = JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/arrangements.json")))
     @arrangements["Service Elements/_SERMON - SUNDAY"] << {"uuid" => MAIN, "name" => "Main"}
-    @groups = {}
+    @songs = {}
   end
 
   def teardown
@@ -42,10 +42,23 @@ class PlaylistTest < Minitest::Test
       {kind: "PlaylistLibrary", value: library, trees: %w[playlists live_video_playlist_nodes]}
     ] + @arrangements.map do |path, arrs|
       {kind: "Presentation", path: path, trees: %w[cue_group_placements],
-       value: {name: File.basename(path), arrangements: arrs, cue_group_placements: @groups.fetch(path, [])}}
+       value: {"name" => File.basename(path), "arrangements" => arrs, **@songs.fetch(path, {})}}
     end
     _, err, status = TestStore.build(@db, rows)
     assert status.success?, err
+  end
+
+  def song(arrangements, wordless: [])
+    sermon = JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/_SERMON - SUNDAY.json")))["value"]
+    words = sermon["cues"].values.find { |cue| ProStore.cue_text(cue) }
+    blank = ProStore.blank_cue
+    nodes = arrangements.values.flatten.uniq.to_h do |name|
+      node = ProStore.group_node(name, nil, nil)
+      node["children"] << ProStore.cue_node((wordless.include?(name) ? blank : words)["uuid"])
+      [name, node]
+    end
+    {"cues" => {words["uuid"] => words, blank["uuid"] => blank}, "cue_group_placements" => nodes.values,
+     "arrangements" => arrangements.map { |name, names| {"uuid" => ProStore.new_uuid, "name" => name, "group_identifiers_v2" => names.map { |n| ProStore.group_uuid(nodes[n]) }} }}
   end
 
   def playlist(*args)
@@ -453,13 +466,15 @@ class PlaylistTest < Minitest::Test
   end
 
   def test_a_doubled_refrain_a_split_section_and_a_vamp_play_the_same_order
-    ours = ["Verse 1", "Chorus 1", "Chorus 2", "Refrain 1", "Refrain 1", "Spacer", "Bridge 1", "Bridge 1", "Chorus 1", "Chorus 2", "Refrain 1", "Refrain 1"]
+    ours = ["Verse 1", "Chorus 1", "Chorus 2", "Refrain 1", "Refrain 1", "Bridge 1", "Bridge 1", "Chorus 1", "Chorus 2", "Refrain 1", "Refrain 1"]
     plan = ["Intro 1", "Verse 1", "Chorus 1", "Refrain 1", "Vamp 1", "Bridge 1", "Bridge 1", "Chorus 1", "Refrain 1", "Ending 1"]
 
     assert PlaylistBuild.same_order?(plan, ours)
     assert PlaylistBuild.same_order?(["Verse", "Chorus", "Bridge"], ["Verse 1", "Chorus 1", "Chorus 2", "Bridge 1"])
     assert PlaylistBuild.same_order?(["Verse 1", "Refrain 1"], ["Verse 1", "Refrain 1"])
     assert PlaylistBuild.same_order?(["Refrain 1", "Refrain 1"], ["Refrain 1", "Refrain 1"])
+    assert PlaylistBuild.same_order?(["Verse 1", "Vamp 1"], ["Verse 1", "Vamp"])
+    %w[Intro Turnaround Interlude Instrumental Vamp Ending Outro].each { |name| assert PlaylistBuild.same_order?([name, "Verse 1"], ["Verse 1"]), name }
   end
 
   def test_any_other_difference_plays_another_order
@@ -471,6 +486,12 @@ class PlaylistTest < Minitest::Test
      "a third chorus after only the second" => [["Verse 1", "Chorus 2"], ["Verse 1", "Chorus 2", "Chorus 3"]],
      "a second chorus when the plan names a third" => [["Chorus 1", "Chorus 3"], ["Chorus 1", "Chorus 2", "Chorus 3"]],
      "a verse after the second" => [["Verse 2"], ["Verse 2", "Verse 3"]],
+     "only the second half of a split" => [["Chorus 1"], ["Chorus 2"]],
+     "a split played backwards" => [["Chorus 1"], ["Chorus 2", "Chorus 1"]],
+     "a refrain tripled" => [["Refrain 1"], ["Refrain 1", "Refrain 1", "Refrain 1"]],
+     "a vamp with words the plan doesn't have" => [["Verse 1", "Bridge 1"], ["Verse 1", "Vamp 1", "Bridge 1"]],
+     "an outro with words the plan doesn't have" => [["Verse 1"], ["Verse 1", "Outro"]],
+     "a chorus the doc leaves out at the end" => [["Verse 1", "Ending Chorus"], ["Verse 1"]],
      "a section split only once" => [["Chorus 1", "Verse 1", "Chorus 1"], ["Chorus 1", "Chorus 2", "Verse 1", "Chorus 1"]],
      "a refrain doubled only once" => [["Refrain 1", "Verse 1", "Refrain 1"], ["Refrain 1", "Refrain 1", "Verse 1", "Refrain 1"]],
      "another order" => [["Verse 1", "Chorus 1"], ["Chorus 1", "Verse 1"]],
@@ -480,10 +501,7 @@ class PlaylistTest < Minitest::Test
   end
 
   def test_an_arrangement_in_another_order_is_left_blank_even_when_a_sibling_plays_the_plan
-    groups = %w[Verse\ 1 Chorus\ 1 Bridge\ 1].each_with_index.to_h { |name, i| ["G#{i}", name] }
-    pres = {"arrangements" => [{"name" => "v1 - Full", "group_identifiers_v2" => %w[G0 G1 G2]},
-                               {"name" => "v1.1 - TAG", "group_identifiers_v2" => %w[G0 G1]}],
-            "cue_group_placements" => groups.map { |id, name| ProStore.group_node(name, nil, nil).tap { |g| g["meta"]["uuid"] = id } }}
+    pres = song({"v1 - Full" => ["Verse 1", "Chorus 1", "Bridge 1"], "v1.1 - TAG" => ["Verse 1", "Chorus 1"]})
 
     assert_equal({"resolved" => "v1 - Full"}, PlaylistBuild.match_arrangement(pres, "v1", ["Verse 1", "Chorus 1", "Bridge 1"]))
     assert_equal({"resolved" => "v1 - Full"}, PlaylistBuild.match_arrangement(pres, "v1", []))
@@ -493,11 +511,20 @@ class PlaylistTest < Minitest::Test
                  PlaylistBuild.match_arrangement(pres, "v1", ["Verse 1", "Chorus 1"]))
   end
 
+  def test_a_group_counts_by_its_words_and_not_its_name
+    plan = ["Verse 1", "Vamp 1", "Bridge 1"]
+    pres = song({"v1 - Full" => ["Verse 1", "Vamp 1", "Bridge 1", "Outro"]})
+
+    assert_equal ["verse 1", "vamp 1", "bridge 1", "outro 1"], PlaylistBuild.match_arrangement(pres, "v1", plan).dig("differs", "doc")
+    assert_equal "v1 - Full", PlaylistBuild.match_arrangement(pres, "v1", plan + ["Outro 1"])["resolved"]
+
+    pres = song({"v1 - Full" => ["Visual", "Verse 1", "Spacer", "Bridge 1", "Outro"]}, wordless: %w[Visual Spacer Outro])
+    assert_equal "v1 - Full", PlaylistBuild.match_arrangement(pres, "v1", plan)["resolved"]
+    assert_nil PlaylistBuild.match_arrangement(pres, "v1", ["Intro 1", "Vamp 1"])["resolved"]
+  end
+
   def test_song_leaves_the_arrangement_blank_when_the_sequence_differs
-    groups = %w[Verse\ 1 Chorus\ 1 Chorus\ 2].map { |name| ProStore.group_node(name, nil, nil) }
-    @arrangements["Global Songs/Ask Me Why - Michael Bethany"] =
-      [{"uuid" => "A1", "name" => "v1 - Full", "group_identifiers_v2" => groups.map { |group| ProStore.group_uuid(group) }}]
-    @groups["Global Songs/Ask Me Why - Michael Bethany"] = groups
+    @songs["Global Songs/Ask Me Why - Michael Bethany"] = song({"v1 - Full" => ["Verse 1", "Chorus 1", "Chorus 2"]})
     build_store
 
     out, err, status = playlist("song", "Ask Me Why", "--pco", "v1", "--sequence", "Verse 1,Chorus 1")
