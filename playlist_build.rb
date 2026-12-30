@@ -229,10 +229,11 @@ module PlaylistBuild
   end
 
   def readings(label, plan)
-    split = [label, label.succ]
+    section, number = label.split(/ (?=\d+\z)/)
     found = [[label]]
-    found << [label, label] if label.start_with?("refrain ")
-    found << split unless label.start_with?("verse ") || plan.include?(split.last)
+    found << [label, label] if section == "refrain"
+    others = plan.any? { |other| other != label && other.start_with?("#{section} ") }
+    found << [label, label.succ] if number == "1" && section != "verse" && !others
     found
   end
 

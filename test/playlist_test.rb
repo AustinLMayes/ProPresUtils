@@ -17,6 +17,7 @@ class PlaylistTest < Minitest::Test
     @spec = JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/build-spec.json")))
     @arrangements = JSON.parse(File.read(File.join(FIXTURES, "2026-12-20/arrangements.json")))
     @arrangements["Service Elements/_SERMON - SUNDAY"] << {"uuid" => MAIN, "name" => "Main"}
+    @groups = {}
   end
 
   def teardown
@@ -39,7 +40,10 @@ class PlaylistTest < Minitest::Test
     rows = [
       {kind: "PlaylistTemplates", value: templates},
       {kind: "PlaylistLibrary", value: library, trees: %w[playlists live_video_playlist_nodes]}
-    ] + @arrangements.map { |path, arrs| {kind: "Presentation", path: path, value: {name: File.basename(path), arrangements: arrs}} }
+    ] + @arrangements.map do |path, arrs|
+      {kind: "Presentation", path: path, trees: %w[cue_group_placements],
+       value: {name: File.basename(path), arrangements: arrs, cue_group_placements: @groups.fetch(path, [])}}
+    end
     _, err, status = TestStore.build(@db, rows)
     assert status.success?, err
   end
@@ -455,6 +459,7 @@ class PlaylistTest < Minitest::Test
     assert PlaylistBuild.same_order?(plan, ours)
     assert PlaylistBuild.same_order?(["Verse", "Chorus", "Bridge"], ["Verse 1", "Chorus 1", "Chorus 2", "Bridge 1"])
     assert PlaylistBuild.same_order?(["Verse 1", "Refrain 1"], ["Verse 1", "Refrain 1"])
+    assert PlaylistBuild.same_order?(["Refrain 1", "Refrain 1"], ["Refrain 1", "Refrain 1"])
   end
 
   def test_any_other_difference_plays_another_order
@@ -462,6 +467,10 @@ class PlaylistTest < Minitest::Test
      "a verse the doc leaves out" => [["Verse 1", "Verse 2", "Chorus 1"], ["Verse 1", "Chorus 1"]],
      "a repeat that isn't a refrain" => [["Verse 1", "Bridge 1"], ["Verse 1", "Bridge 1", "Bridge 1"]],
      "a chorus the plan names itself" => [["Chorus 1", "Verse 1", "Chorus 2"], ["Chorus 1", "Chorus 2", "Verse 1", "Chorus 2"]],
+     "a third chorus the plan doesn't have" => [["Chorus 1", "Chorus 2"], ["Chorus 1", "Chorus 2", "Chorus 3"]],
+     "a third chorus after only the second" => [["Verse 1", "Chorus 2"], ["Verse 1", "Chorus 2", "Chorus 3"]],
+     "a second chorus when the plan names a third" => [["Chorus 1", "Chorus 3"], ["Chorus 1", "Chorus 2", "Chorus 3"]],
+     "a verse after the second" => [["Verse 2"], ["Verse 2", "Verse 3"]],
      "a section split only once" => [["Chorus 1", "Verse 1", "Chorus 1"], ["Chorus 1", "Chorus 2", "Verse 1", "Chorus 1"]],
      "a refrain doubled only once" => [["Refrain 1", "Verse 1", "Refrain 1"], ["Refrain 1", "Refrain 1", "Verse 1", "Refrain 1"]],
      "another order" => [["Verse 1", "Chorus 1"], ["Chorus 1", "Verse 1"]],
@@ -482,6 +491,23 @@ class PlaylistTest < Minitest::Test
     assert_equal({"resolved" => nil, "differs" => {"arrangement" => "v1 - Full", "plan" => ["verse 1", "chorus 1"],
                                                     "doc" => ["verse 1", "chorus 1", "bridge 1"]}},
                  PlaylistBuild.match_arrangement(pres, "v1", ["Verse 1", "Chorus 1"]))
+  end
+
+  def test_song_leaves_the_arrangement_blank_when_the_sequence_differs
+    groups = %w[Verse\ 1 Chorus\ 1 Chorus\ 2].map { |name| ProStore.group_node(name, nil, nil) }
+    @arrangements["Global Songs/Ask Me Why - Michael Bethany"] =
+      [{"uuid" => "A1", "name" => "v1 - Full", "group_identifiers_v2" => groups.map { |group| ProStore.group_uuid(group) }}]
+    @groups["Global Songs/Ask Me Why - Michael Bethany"] = groups
+    build_store
+
+    out, err, status = playlist("song", "Ask Me Why", "--pco", "v1", "--sequence", "Verse 1,Chorus 1")
+    assert status.success?, err
+    assert_equal "v1 - Full", JSON.parse(out)["resolved"]
+
+    out, err, status = playlist("song", "Ask Me Why", "--pco", "v1", "--sequence", "Verse 1,Chorus 1,Verse 1")
+    assert status.success?, err
+    assert_nil JSON.parse(out).fetch("resolved")
+    assert_equal "v1 - Full", JSON.parse(out).dig("differs", "arrangement")
   end
 
   def test_arrangements_of_a_missing_doc_fail
