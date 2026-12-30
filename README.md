@@ -114,6 +114,8 @@ hasn't synced up yet (`version_vector` ≠ `last_shared_version_vector`); `pro_s
   like a template header of the same name or else the next template color not in use. `bin/playlist arrangements LIBRARY/NAME [--pco NAME]` lists a doc's arrangements, and with `--pco` picks
   the one whose `vN` token matches exactly (`v1` → `v1 - …`, never `v1.1`), or none when it isn't the only one.
   `--sequence 'Verse 1,Chorus 1'` (the plan's order) also leaves it out when the doc plays another order, listed as `differs`.
+  Three differences count as the same order: a plan's Refrain that's the Refrain group twice, a section other than a verse that's two
+  groups (`Chorus 1` and `Chorus 2`), and a vamp, intro or ending, which shows no words. Each has to hold every time the section plays.
   `bin/playlist song TITLE [--pco NAME] [--library LIBRARY]` finds the docs named `TITLE - …` in `Global Songs`,
   ignoring case and punctuation, then parentheticals (`Firm Foundation (He Wont)`) when nothing matched; with exactly
   one it adds what `arrangements` prints

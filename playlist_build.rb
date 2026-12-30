@@ -8,7 +8,6 @@ module PlaylistBuild
   DATED = /\A(\d{1,2})\.(\d{1,2})\.(\d{2}) /
   ISO_DATED = /(\d{4})-(\d{2})-(\d{2})\z/
   DAY_NAMED = /\A(?:(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)\. )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\. (\d{1,2})(?:st|nd|rd|th)(?: [AP]M)?\z/i
-  CLOSE = 0.75
   LEDGER =File.expand_path("~/.local/state/propresutils/playlists.json")
   UNSUNG = /\A(?:visual|spacer|blank|intro|turnaround|interlude|instrumental|vamp|ending|outro)\b|\A\z/
 
@@ -207,28 +206,34 @@ module PlaylistBuild
       .map { |label| label.match?(/\d\z/) ? label : "#{label} 1" }
   end
 
-  def shape(labels)
-    sung(labels).map { |label| label.sub(/ \d+\z/, "") }.chunk_while { |a, b| a == b }.map(&:first)
+  def match_arrangement(pres, pco, sequence)
+    resolved = resolve_arrangement(pco, (pres["arrangements"] || []).map { |arr| arr["name"] })
+    plan = sung(sequence)
+    return {"resolved" => resolved} if resolved.nil? || plan.empty?
+    ours = sung(order(pres, resolved))
+    return {"resolved" => resolved} if same_order?(plan, ours)
+    {"resolved" => nil, "differs" => {"arrangement" => resolved, "plan" => plan, "doc" => ours}}
   end
 
-  def closest_arrangement(pres, pco, sequence)
-    names = (pres["arrangements"] || []).map { |arr| arr["name"] }
-    token = resolve_arrangement(pco, names)
-    plan = shape(sequence)
-    names.map { |name| [name, likeness(plan, shape(order(pres, name)))] }
-      .max_by { |name, score| [score, name == token ? 1 : 0] }
+  def same_order?(plan, ours)
+    plan = sung(plan)
+    plays?(plan, sung(ours), plan.uniq.to_h { |label| [label, readings(label, plan)] })
   end
 
-  def likeness(a, b)
-    return 0.0 if a.empty? || b.empty?
-    lcs = Array.new(b.size + 1, 0)
-    a.each do |x|
-      prev = 0
-      b.each_with_index do |y, j|
-        prev, lcs[j + 1] = lcs[j + 1], x == y ? prev + 1 : [lcs[j + 1], lcs[j]].max
-      end
+  def plays?(plan, ours, readings)
+    return ours.empty? if plan.empty?
+    label, *rest = plan
+    readings[label].any? do |groups|
+      ours.first(groups.size) == groups && plays?(rest, ours.drop(groups.size), readings.merge(label => [groups]))
     end
-    2.0 * lcs.last / (a.size + b.size)
+  end
+
+  def readings(label, plan)
+    split = [label, label.succ]
+    found = [[label]]
+    found << [label, label] if label.start_with?("refrain ")
+    found << split unless label.start_with?("verse ") || plan.include?(split.last)
+    found
   end
 
   def order(pres, name)

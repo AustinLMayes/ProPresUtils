@@ -12,13 +12,7 @@ def arrangements(doc, pco, sequence)
   names = (pres["arrangements"] || []).map { |arr| arr["name"] }
   out = {"doc" => doc, "arrangements" => names}
   return out unless pco
-  resolved = PlaylistBuild.resolve_arrangement(pco, names)
-  return out.merge("pco" => pco, "resolved" => resolved) if PlaylistBuild.shape(sequence).empty?
-  best, score = PlaylistBuild.closest_arrangement(pres, pco, sequence)
-  out = out.merge("pco" => pco, "likeness" => score&.round(2))
-  return out.merge("resolved" => best) if score.to_f >= PlaylistBuild::CLOSE
-  out.merge("resolved" => nil, "differs" => {"arrangement" => best, "plan" => PlaylistBuild.shape(sequence),
-                                              "doc" => best && PlaylistBuild.shape(PlaylistBuild.order(pres, best))})
+  out.merge("pco" => pco, **PlaylistBuild.match_arrangement(pres, pco, sequence))
 end
 
 verb = ARGV.shift

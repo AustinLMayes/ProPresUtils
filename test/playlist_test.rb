@@ -448,16 +448,40 @@ class PlaylistTest < Minitest::Test
                   "pco" => "v1", "resolved" => "v1 - Full"}, JSON.parse(out))
   end
 
-  def test_the_closest_arrangement_wins_and_a_far_one_isnt_close
-    groups = {"G1" => "Verse 1", "G2" => "Chorus 1", "G3" => "Chorus 2", "G4" => "Refrain 1", "G5" => "Bridge 1", "G6" => "Spacer"}
-    pres = {"arrangements" => [{"name" => "v1 - Full", "group_identifiers_v2" => %w[G1 G2 G3 G4 G4 G6 G5 G5 G2 G3 G4 G4]},
-                               {"name" => "v1.1 - TAG", "group_identifiers_v2" => %w[G6 G5]}],
-            "cue_group_placements" => groups.map { |id, name| ProStore.group_node(name, nil, nil).tap { |g| g["meta"]["uuid"] = id } }}
+  def test_a_doubled_refrain_a_split_section_and_a_vamp_play_the_same_order
+    ours = ["Verse 1", "Chorus 1", "Chorus 2", "Refrain 1", "Refrain 1", "Spacer", "Bridge 1", "Bridge 1", "Chorus 1", "Chorus 2", "Refrain 1", "Refrain 1"]
     plan = ["Intro 1", "Verse 1", "Chorus 1", "Refrain 1", "Vamp 1", "Bridge 1", "Bridge 1", "Chorus 1", "Refrain 1", "Ending 1"]
 
-    assert_equal ["v1 - Full", 1.0], PlaylistBuild.closest_arrangement(pres, "v1", plan)
-    best, score = PlaylistBuild.closest_arrangement(pres, "v1", ["Verse 1", "Verse 2", "Tag 1"])
-    assert_operator score, :<, PlaylistBuild::CLOSE, best
+    assert PlaylistBuild.same_order?(plan, ours)
+    assert PlaylistBuild.same_order?(["Verse", "Chorus", "Bridge"], ["Verse 1", "Chorus 1", "Chorus 2", "Bridge 1"])
+    assert PlaylistBuild.same_order?(["Verse 1", "Refrain 1"], ["Verse 1", "Refrain 1"])
+  end
+
+  def test_any_other_difference_plays_another_order
+    {"a verse the plan leaves out" => [["Verse 1", "Chorus 1"], ["Verse 1", "Verse 2", "Chorus 1"]],
+     "a verse the doc leaves out" => [["Verse 1", "Verse 2", "Chorus 1"], ["Verse 1", "Chorus 1"]],
+     "a repeat that isn't a refrain" => [["Verse 1", "Bridge 1"], ["Verse 1", "Bridge 1", "Bridge 1"]],
+     "a chorus the plan names itself" => [["Chorus 1", "Verse 1", "Chorus 2"], ["Chorus 1", "Chorus 2", "Verse 1", "Chorus 2"]],
+     "a section split only once" => [["Chorus 1", "Verse 1", "Chorus 1"], ["Chorus 1", "Chorus 2", "Verse 1", "Chorus 1"]],
+     "a refrain doubled only once" => [["Refrain 1", "Verse 1", "Refrain 1"], ["Refrain 1", "Refrain 1", "Verse 1", "Refrain 1"]],
+     "another order" => [["Verse 1", "Chorus 1"], ["Chorus 1", "Verse 1"]],
+     "a missing tag at the end of a long song" => [["Verse 1", "Chorus 1", "Verse 2", "Chorus 1", "Bridge 1", "Tag 1"],
+                                                   ["Verse 1", "Chorus 1", "Verse 2", "Chorus 1", "Bridge 1"]]
+    }.each { |what, (plan, ours)| refute PlaylistBuild.same_order?(plan, ours), what }
+  end
+
+  def test_an_arrangement_in_another_order_is_left_blank_even_when_a_sibling_plays_the_plan
+    groups = %w[Verse\ 1 Chorus\ 1 Bridge\ 1].each_with_index.to_h { |name, i| ["G#{i}", name] }
+    pres = {"arrangements" => [{"name" => "v1 - Full", "group_identifiers_v2" => %w[G0 G1 G2]},
+                               {"name" => "v1.1 - TAG", "group_identifiers_v2" => %w[G0 G1]}],
+            "cue_group_placements" => groups.map { |id, name| ProStore.group_node(name, nil, nil).tap { |g| g["meta"]["uuid"] = id } }}
+
+    assert_equal({"resolved" => "v1 - Full"}, PlaylistBuild.match_arrangement(pres, "v1", ["Verse 1", "Chorus 1", "Bridge 1"]))
+    assert_equal({"resolved" => "v1 - Full"}, PlaylistBuild.match_arrangement(pres, "v1", []))
+    assert_equal({"resolved" => nil}, PlaylistBuild.match_arrangement(pres, "v2", ["Verse 1", "Chorus 1"]))
+    assert_equal({"resolved" => nil, "differs" => {"arrangement" => "v1 - Full", "plan" => ["verse 1", "chorus 1"],
+                                                    "doc" => ["verse 1", "chorus 1", "bridge 1"]}},
+                 PlaylistBuild.match_arrangement(pres, "v1", ["Verse 1", "Chorus 1"]))
   end
 
   def test_arrangements_of_a_missing_doc_fail
