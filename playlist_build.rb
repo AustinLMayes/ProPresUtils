@@ -209,13 +209,18 @@ module PlaylistBuild
     resolved = resolve_arrangement(pco, (pres["arrangements"] || []).map { |arr| arr["name"] })
     return {"resolved" => resolved} if resolved.nil? || sequence.empty?
     ours = order(pres, resolved)
-    return {"resolved" => resolved} if same_order?(sequence, ours)
+    return {"resolved" => resolved} if same_order?(sequence, ours, worded(pres).values)
     {"resolved" => nil, "differs" => {"arrangement" => resolved, "plan" => numbered(sequence), "doc" => numbered(ours)}}
   end
 
-  def same_order?(plan, ours)
+  def same_order?(plan, ours, worded = ours)
     plan = numbered(plan)
-    plays?(plan, numbered(ours), plan.uniq.to_h { |label| [label, readings(label, plan)] })
+    sections = numbered(worded).map { |label| section(label) }
+    plays?(plan, numbered(ours), plan.uniq.to_h { |label| [label, readings(label, plan, sections)] })
+  end
+
+  def section(label)
+    label.sub(/ \d+\z/, "")
   end
 
   def plays?(plan, ours, readings)
@@ -226,19 +231,23 @@ module PlaylistBuild
     end
   end
 
-  def readings(label, plan)
-    section, number = label.split(/ (?=\d+\z)/)
+  def readings(label, plan, sections)
+    name = section(label)
     found = [[label]]
-    found << [] if WORDLESS.include?(section)
-    found << [label, label] if section == "refrain"
-    others = plan.any? { |other| other != label && other.start_with?("#{section} ") }
-    found << [label, label.succ] if number == "1" && section != "verse" && !others
+    found << [] if WORDLESS.include?(name) && !sections.include?(name)
+    found << [label, label] if name == "refrain"
+    others = plan.any? { |other| other != label && other.start_with?("#{name} ") }
+    found << [label, label.succ] if label == "#{name} 1" && name != "verse" && !others
     found
   end
 
+  def worded(pres)
+    groups = ProStore.groups(pres).select { |group| pres["cues"].values_at(*ProStore.cue_ids(group)).compact.any? { |cue| ProStore.cue_text(cue) } }
+    groups.to_h { |group| [ProStore.group_uuid(group), ProStore.group_name(group).to_s] }
+  end
+
   def order(pres, name)
-    worded = ProStore.groups(pres).select { |group| ProStore.cue_ids(group).any? { |id| ProStore.cue_text(pres["cues"][id]) } }
-    names = worded.to_h { |group| [ProStore.group_uuid(group), ProStore.group_name(group).to_s] }
+    names = worded(pres)
     arrangement = pres["arrangements"].find { |arr| arr["name"] == name }
     arrangement["group_identifiers_v2"].filter_map { |id| names[id] }
   end

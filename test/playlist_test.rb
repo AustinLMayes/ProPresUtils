@@ -491,6 +491,9 @@ class PlaylistTest < Minitest::Test
      "a refrain tripled" => [["Refrain 1"], ["Refrain 1", "Refrain 1", "Refrain 1"]],
      "a vamp with words the plan doesn't have" => [["Verse 1", "Bridge 1"], ["Verse 1", "Vamp 1", "Bridge 1"]],
      "an outro with words the plan doesn't have" => [["Verse 1"], ["Verse 1", "Outro"]],
+     "a chorus the doc leaves out" => [["Verse 1", "Chorus 1"], ["Verse 1"]],
+     "a bridge the doc leaves out" => [["Verse 1", "Bridge 1"], ["Verse 1"]],
+     "a refrain the doc leaves out" => [["Verse 1", "Refrain 1"], ["Verse 1"]],
      "a chorus the doc leaves out at the end" => [["Verse 1", "Ending Chorus"], ["Verse 1"]],
      "a section split only once" => [["Chorus 1", "Verse 1", "Chorus 1"], ["Chorus 1", "Chorus 2", "Verse 1", "Chorus 1"]],
      "a refrain doubled only once" => [["Refrain 1", "Verse 1", "Refrain 1"], ["Refrain 1", "Refrain 1", "Verse 1", "Refrain 1"]],
@@ -521,6 +524,19 @@ class PlaylistTest < Minitest::Test
     pres = song({"v1 - Full" => ["Visual", "Verse 1", "Spacer", "Bridge 1", "Outro"]}, wordless: %w[Visual Spacer Outro])
     assert_equal "v1 - Full", PlaylistBuild.match_arrangement(pres, "v1", plan)["resolved"]
     assert_nil PlaylistBuild.match_arrangement(pres, "v1", ["Intro 1", "Vamp 1"])["resolved"]
+    assert_equal "v1 - Full", PlaylistBuild.match_arrangement(pres, "v1", [" Verse 1", " Bridge 1 "])["resolved"]
+  end
+
+  def test_words_the_arrangement_skips_or_starts_late_still_count
+    pres = song({"v1 - Full" => ["Verse 1", "Bridge 1"], "v1.1 - Vamp" => ["Verse 1", "Vamp 2", "Bridge 1"]})
+    assert_nil PlaylistBuild.match_arrangement(pres, "v1", ["Verse 1", "Vamp 1", "Bridge 1"])["resolved"]
+    assert_equal "v1 - Full", PlaylistBuild.match_arrangement(pres, "v1", ["Verse 1", "Outro 1", "Bridge 1"])["resolved"]
+
+    blank = ProStore.blank_cue
+    pres["cues"][blank["uuid"]] = blank
+    pres["cue_group_placements"].last["children"].unshift(ProStore.cue_node(blank["uuid"]))
+    assert_nil PlaylistBuild.match_arrangement(pres, "v1", ["Verse 1"])["resolved"]
+    assert_equal ["Verse 1", "Vamp 2", "Bridge 1"], PlaylistBuild.order(pres, "v1.1 - Vamp")
   end
 
   def test_song_leaves_the_arrangement_blank_when_the_sequence_differs
